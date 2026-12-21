@@ -1,0 +1,48 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Nordmark · Kartentest</title>
+<style>
+body{margin:0 auto;width:min(92%,880px);font:16px/1.5 system-ui;background:#102e30;color:#f8efd9;padding:5vh 0}
+header{display:flex;align-items:center;justify-content:space-between}small{color:#ebc282;letter-spacing:2px}h1,h2{font:normal clamp(30px,5vw,46px) Georgia;margin:12px 0 24px}h2{font-size:25px;margin:0}section{position:relative}svg{display:block;width:100%;border-radius:16px}article{padding:22px;border-radius:14px;background:#1a4142;margin-top:18px}p{margin:8px 0 0;color:#d4e4db}button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:3px solid ivory;background:#9c381e;color:white;font-size:22px;width:38px;height:38px;box-shadow:0 2px 6px #0005}aside{font-size:14px;color:#b8d5ca;margin-top:16px}
+</style>
+<header><small>KARTENTEST</small><span>✧</span></header><h1>Nordmark</h1>
+<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+<defs>
+<pattern id="sea" width="54" height="28" patternUnits="userSpaceOnUse"><rect width="54" height="28" fill="#87bab5"/><path d="M5 8q6 4 12 0t12 0" fill="none" stroke="#abd3c9"/></pattern>
+<g id="tree" fill="#39705a" stroke="#244e40"><path d="M0 0v9M-9 2L0-21 9 2Z"/></g>
+<pattern id="forest" width="44" height="52" patternUnits="userSpaceOnUse"><use href="#tree" x="10" y="23"/><use href="#tree" x="32" y="42"/></pattern>
+<g id="peak" stroke="#715e48" stroke-width="2"><path fill="#aa9571" d="M-50 0L0-78 50 0"/><path fill="#fdf5db" d="M-24-41L0-78 25-39 6-49 0-40-7-51Z"/></g>
+<path id="land" d="M-5-5H665Q625 61 688 90T690 170Q652 172 625 240T548 295Q496 285 530 350T390 448Q378 416 326 427T259 503H-5Z"/>
+</defs>
+<rect width="800" height="500" fill="url(#sea)"/>
+<use href="#land" stroke="#c1dfce" stroke-width="24"/><use href="#land" fill="#e7d8ac" stroke="#927c55" stroke-width="3"/>
+<path d="M0 205Q163 88 290 261T88 500H0" fill="#a5b67e"/>
+<path d="M0 200Q147 95 259 255L244 365 83 500H0Z" fill="url(#forest)"/>
+<path d="M310 68Q229 164 368 219T412 315Q355 394 521 363" fill="none" stroke="#70aaa9" stroke-width="11"/>
+<g><use href="#peak" x="230" y="105"/><use href="#peak" x="315" y="91"/><use href="#peak" x="276" y="126"/><use href="#peak" x="374" y="119"/></g>
+<path d="M158 301Q254 345 319 265T558 146M319 265Q331 376 475 384" fill="none" stroke="#926b46" stroke-width="4" stroke-dasharray="6 8"/>
+<g font-family="Georgia" font-size="26" text-anchor="middle" fill="#25423a" stroke="#eadfb8" stroke-width="6" paint-order="stroke"><text x="284" y="161">Hochgrat</text><text x="132" y="306">Tannwald</text><text x="518" y="203">Ostmark</text><text x="602" y="422" stroke="#9bc9c1" font-style="italic">Nebelbucht</text></g>
+<g transform="translate(720 306)" fill="#255853"><circle r="37" fill="none" stroke="#255853"/><path d="M0-51L8-8 39 0 8 8 0 43-8 8-39 0-8-8Z"/><text y="-57" text-anchor="middle">N</text></g>
+</svg>
+<button hidden aria-label="Ereignis ansehen">✦</button></section>
+<article tabindex="-1" aria-live="polite"><h2>Verbindung wird geprüft …</h2><p></p></article><aside></aside>
+<script>
+const code=location.hash.slice(1), el=s=>document.querySelector(s), pin=el('button')
+pin.onclick=()=>el('article').focus()
+function render(title,body){if(el('h2').textContent!==title)el('h2').textContent=title;if(el('p').textContent!==body)el('p').textContent=body}
+let busy=false
+async function sync(){
+ if(!code){render('Testlink benötigt','Öffne den vollständigen Link aus deinem Chat.');return}
+ if(busy||document.hidden)return
+ busy=true
+ try{
+ const res=await fetch('https://teiykpctpnjmxkmwoklu.supabase.co/rest/v1/rpc/kartenprobe_lesen',{method:'POST',headers:{apikey:'sb_publishable_Sjsrp1OEO4y5mEAVxSU4Lg_2cYcz-q8','Content-Type':'application/json'},body:JSON.stringify({code}),signal:AbortSignal.timeout(9000)})
+ if(!res.ok)throw Error()
+ const [e]=await res.json()
+ pin.hidden=!e
+ if(e){pin.style.left=e.x+'%';pin.style.top=e.y+'%';render(e.title,e.description)}
+ else render('Noch kein Signal','Sobald Dot den Testhändler einträgt, erscheint hier seine Markierung.')
+ el('aside').textContent='Zuletzt geprüft um '+new Date().toLocaleTimeString('de-DE')+' · Aktualisiert sich automatisch'
+ }catch{el('aside').textContent='Verbindung unterbrochen · Neuer Versuch läuft automatisch';if(pin.hidden)render('Verbindung fehlgeschlagen','Bitte prüfe deine Internetverbindung.')}
+ finally{busy=false}
+}
+sync();setInterval(sync,4000);document.addEventListener('visibilitychange',sync);window.onhashchange=()=>location.reload()
+</script></html>
