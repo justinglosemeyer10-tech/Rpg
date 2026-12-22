@@ -13,15 +13,17 @@
     content="default-src 'self'; connect-src https://teiykpctpnjmxkmwoklu.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
   />
   <title>Habit Tracker</title>
-  <link rel="stylesheet" href="tracker.css?v=10" />
+  <link rel="stylesheet" href="tracker.css?v=11" />
   <body>
     <main>
+      <button id="refresh" type="button" title="Aktuelle Spielversion neu laden">↻ Update</button>
+      <script src="refresh.js"></script>
       <p id="status" role="status">Verbinde …</p>
       <div id="view"></div>
     </main>
     <nav aria-label="Hauptmenü" hidden></nav>
     <dialog></dialog>
     <div role="status" id="toast" hidden></div>
-    <script type="module" src="tracker.js?v=10"></script>
+    <script type="module" src="tracker.js?v=11"></script>
   </body>
 </html>

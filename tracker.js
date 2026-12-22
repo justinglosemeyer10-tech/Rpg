@@ -107,6 +107,7 @@ async function rpc(replacement = null) {
 async function sync(change, notice) {
   if (busy || !key) return;
   busy = true;
+  $("#refresh").disabled = !!change;
   const before = tot;
   try {
     let changed = false;
@@ -150,6 +151,7 @@ async function sync(change, notice) {
     }
   } finally {
     busy = false;
+    $("#refresh").disabled = false;
   }
 }
 const display = (n) => n.toLocaleString("de-DE", { maximumFractionDigits: 8 });
@@ -508,6 +510,7 @@ function render() {
     if (i === page) el.setAttribute("aria-current", "page");
     else el.removeAttribute("aria-current");
   });
+  const refresh = $("#refresh");
   view.innerHTML =
     '<div class="line"><small class="date">' +
     pretty(day) +
@@ -517,6 +520,7 @@ function render() {
     tabs[page][0] +
     "</h1>" +
     tabs[page][2]();
+  view.querySelector("h1").before(refresh);
   if ($(".world")) mountMap($(".world"), () => request("rpg_world"));
   tick();
 }

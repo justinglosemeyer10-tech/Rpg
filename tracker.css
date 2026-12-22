@@ -1052,3 +1052,13 @@ dialog.comparison {
 .world-event.chosen span { outline: 2px solid #ffe4a8; }
 .eventdescription { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }
 .eventstatus { color: #77718d; font-size: 13px; margin: 0 0 10px; }
+#refresh {
+  float: right;
+  margin-top: 3px;
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--purple);
+  background: #eaeaf3;
+  border-radius: 12px;
+}
