@@ -1035,3 +1035,20 @@ dialog.comparison {
     font-size: 12px;
   }
 }
+
+/* Live dungeon-master markers (kept separate from towns). */
+.world-event::before {
+  background: #ad3038;
+  border-radius: 3px;
+  rotate: 45deg;
+}
+.world-event span {
+  background: #7e2631;
+  max-width: 130px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.world-event.chosen span { outline: 2px solid #ffe4a8; }
+.eventdescription { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }
+.eventstatus { color: #77718d; font-size: 13px; margin: 0 0 10px; }

@@ -1,6 +1,6 @@
 import { schedule } from "./tournament.js";
 import { schoolAt, total } from "./progression.js?v=8";
-import { mapView, mountMap } from "./map.js?v=6";
+import { mapView, mountMap } from "./map.js?v=10";
 import icons from "./icons.js";
 import {
   stats,
@@ -517,7 +517,7 @@ function render() {
     tabs[page][0] +
     "</h1>" +
     tabs[page][2]();
-  if ($(".world")) mountMap($(".world"));
+  if ($(".world")) mountMap($(".world"), () => request("rpg_world"));
   tick();
 }
 function tick() {

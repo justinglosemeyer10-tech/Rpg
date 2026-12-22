@@ -32,11 +32,12 @@ export function mapView() {
   return `<article class="world">
  <div class="maphead"><h2>Die neun Reiche</h2><div><button data-zoom="out" aria-label="Verkleinern">−</button><button data-zoom="reset" aria-label="Gesamtansicht">100 %</button><button data-zoom="in" aria-label="Vergrößern">+</button></div></div>
  <div class="mapframe" aria-label="Weltkarte"><div class="land"></div></div>
- <div class="mapinfo"><div><strong>Hauptstadt · Akademie</strong><small>Zentrum · X 50 · Y 50</small></div></div>
+ <div class="mapinfo"><div><strong>Hauptstadt · Akademie</strong><small>Zentrum · X 50 · Y 50</small><p class="eventdescription" hidden></p></div></div>
+ <p class="eventstatus" role="status">Weltereignisse werden geladen …</p>
  <details class="school"><summary>Akademie · 12 Schüler und 3 Lehrkräfte</summary>${academy()}</details>
  </article>`;
 }
-export function mountMap(root) {
+export function mountMap(root, fetchEvents) {
   map ??= window.FantasyWorldMap.create();
   const q = (s) => root.querySelector(s),
     frame = q(".mapframe"),
@@ -61,23 +62,29 @@ export function mountMap(root) {
     frame.append(b);
     return b;
   });
-  function select(x, y, city) {
+  let eventMarkers = [], eventsSignature = null, selectedEvent = null;
+  function select(x, y, city, event = null) {
+    selectedEvent = event;
     const type = map.terrainNames[map.terrainAt(x, y)];
     q(".mapinfo strong").textContent =
-      city?.kind === "Hauptstadt"
+      event?.title || (city?.kind === "Hauptstadt"
         ? "Hauptstadt · Akademie"
-        : city?.name || type;
+        : city?.name || type);
     q(".mapinfo small").textContent =
-      (city?.kind === "Hauptstadt"
+      (event ? "Weltereignis" : city?.kind === "Hauptstadt"
         ? "Zentrum"
         : city?.kind || map.terrainNames[map.biomeAt(x, y)]) +
       " · X " +
       x +
       " · Y " +
       y;
+    const desc = q(".eventdescription");
+    desc.textContent = event?.description || "";
+    desc.hidden = !event;
     markers.forEach((b, i) =>
       b.classList.toggle("chosen", map.cities[i] === city),
     );
+    eventMarkers.forEach(({button, data}) => button.classList.toggle("chosen", event === data));
     if (city === map.cities[0]) school.open = true;
   }
   function draw() {
@@ -92,6 +99,7 @@ export function mountMap(root) {
     markers.forEach((el, i) =>
       place(el, map.cities[i].x + 0.5, map.cities[i].y + 0.5),
     );
+    eventMarkers.forEach(({button, data}) => place(button, data.x + 0.5, data.y + 0.5));
     q("[data-zoom=reset]").textContent = Math.round(scale * 100) + " %";
     q("[data-zoom=out]").disabled = scale <= 1;
     q("[data-zoom=in]").disabled = scale >= 8;
@@ -188,7 +196,65 @@ export function mountMap(root) {
     if (b?.dataset.person) q("#person-" + b.dataset.person).showModal();
     if (b?.classList.contains("dismiss")) b.closest("dialog").close();
   };
+  async function loadEvents() {
+    if (!root.isConnected) return;
+    if (!fetchEvents) {
+      q(".eventstatus").textContent = "Weltereignisse nicht verfügbar.";
+      return;
+    }
+    try {
+      const response = await fetchEvents();
+      if (!response.ok) throw Error("Weltereignisse konnten nicht geladen werden");
+      const rows = await response.json();
+      if (!Array.isArray(rows)) throw Error("Ungültige Weltereignisse");
+      const events = rows.filter(e =>
+        e && typeof e.title === "string" && typeof e.description === "string" &&
+        Number.isInteger(e.x) && e.x >= 0 && e.x <= 99 &&
+        Number.isInteger(e.y) && e.y >= 0 && e.y <= 99
+      );
+      if (!root.isConnected) return;
+      const signature = JSON.stringify(events);
+      if (signature !== eventsSignature) {
+        const previous = selectedEvent && JSON.stringify(selectedEvent);
+        eventMarkers.forEach(({button}) => button.remove());
+        eventMarkers = events.map(data => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "town world-event";
+          button.style.setProperty("--flag", "#bd353b");
+          button.dataset.edge = data.x < 15 ? "west" : data.x > 85 ? "east" : "mid";
+          button.dataset.side = data.y > 85 ? "above" : "below";
+          const caption = document.createElement("span");
+          caption.textContent = data.title;
+          button.append(caption);
+          button.setAttribute("aria-label", "Weltereignis: " + data.title);
+          button.onclick = () => select(data.x, data.y, null, data);
+          frame.append(button);
+          return {button, data};
+        });
+        eventsSignature = signature;
+        if (previous) {
+          const match = events.find(e => JSON.stringify(e) === previous);
+          if (match) select(match.x, match.y, null, match);
+          else select(50, 50, map.cities[0]);
+        }
+        draw();
+      }
+      q(".eventstatus").textContent = events.length
+        ? events.length + (events.length === 1 ? " aktives Weltereignis" : " aktive Weltereignisse") + " · Marker antippen"
+        : "Keine aktiven Weltereignisse.";
+    } catch {
+      if (root.isConnected) q(".eventstatus").textContent =
+        "Weltereignisse konnten nicht aktualisiert werden. Neuer Versuch folgt.";
+    }
+  }
   select(50, 50, map.cities[0]);
   school.open = false;
   draw();
+  async function pollEvents() {
+    if (!root.isConnected) return;
+    await loadEvents();
+    if (root.isConnected) setTimeout(pollEvents, 30000);
+  }
+  void pollEvents();
 }
