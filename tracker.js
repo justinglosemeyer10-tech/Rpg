@@ -1,3 +1,4 @@
+import { schedule } from "./tournament.js";
 import { schoolAt, total } from "./progression.js?v=8";
 import { mapView, mountMap } from "./map.js?v=6";
 import icons from "./icons.js";
@@ -15,7 +16,7 @@ import {
   summary,
   validate,
   settle,
-} from "./model.js?v=4";
+} from "./model.js?v=9";
 const $ = (q) => document.querySelector(q),
   dialog = $("dialog"),
   view = $("#view");
@@ -351,7 +352,57 @@ function request(name, args = {}) {
   });
 }
 
-let faculty = false;
+function cup() {
+  const { playerClass = 1, winners = [] } = s;
+  const { ids, matches } = schedule(playerClass);
+  const players = [
+    {
+      id: 0,
+      name: "Du",
+      values: tot.values,
+      level: tot.level,
+      mana: tot.values[6],
+      sum: total(tot.values),
+    },
+    ...school(),
+  ];
+  const get = (id) => players.find((p) => p.id === id);
+  const n = winners.length,
+    current = matches[n];
+  const scores = ids
+    .map((id) => ({
+      id,
+      name: get(id).name,
+      wins: winners.filter((w) => w === id).length,
+      played: matches.slice(0, n).filter((m) => m.pair.includes(id)).length,
+    }))
+    .sort((a, b) => b.wins - a.wins);
+  const leaders = scores
+    .filter((p) => p.wins === scores[0].wins)
+    .map((p) => p.name);
+  let stage;
+  if (current) {
+    const pair = current.pair.map(get);
+    const row = (name, a, b) =>
+      `<tr><td class="${a > b ? "ahead" : ""}">${academyFormat(a)}</td><th>${name}</th><td class="${b > a ? "ahead" : ""}">${academyFormat(b)}</td></tr>`;
+    stage = `<div class="line"><h2>Runde ${current.round}</h2><small>Kampf ${n + 1} von ${matches.length}</small></div>
+ <div class="fighters">${pair.map((p) => `<div>${p.id ? `<img alt="" src="${p.portrait}">` : "<i>" + icon("UserRound") + "</i>"}<strong>${p.name}</strong><small>Level ${p.level}</small></div>`).join("<small>VS</small>")}</div>
+ <table class="versus"><tbody>${stats
+   .slice(0, 6)
+   .map((name, i) => row(name, pair[0].values[i], pair[1].values[i]))
+   .join(
+     "",
+   )}${row("Gesamt", ...pair.map((p) => p.sum))}${row("Mana", ...pair.map((p) => p.mana))}</tbody></table>
+ <h3>Wer gewinnt?</h3><div class="pick">${pair.map((p) => btn("win:" + p.id + ":" + n, p.id ? p.name : "Ich", "primary")).join("")}</div>`;
+  } else
+    stage = `<small>Turnier beendet · ${n} Kämpfe</small><h2>${leaders.length === 1 ? "Turniersieg" : "Geteilter Sieg"}</h2><p>${leaders.join(" · ")} (${scores[0].wins} Siege)</p>${btn("restart", "Neues Turnier", "primary")}`;
+  return `<section class="cup"><article><small>Klasse ${playerClass} · Jeder gegen jeden</small>${stage}
+ ${n ? btn("undoWin", "Letzten Sieg zurücknehmen · " + get(winners.at(-1)).name, "undo") : ""}</article>
+ <article><h2>Turnierstand</h2><table><thead><tr><th>Platz</th><th>Name</th><th>Kämpfe</th><th>Siege</th></tr></thead><tbody>${scores.map((p) => `<tr><td>${1 + scores.findIndex((q) => q.wins === p.wins)}</td><td>${p.name}</td><td>${p.played}</td><td>${p.wins}</td></tr>`).join("")}</tbody></table></article>
+ <details><summary>Spielplan · ${n} von ${matches.length} entschieden</summary>${matches.map((m, i) => `<p class="line"><span>${m.round} · ${m.pair.map((id) => get(id).name).join(" – ")}</span><b>${i < n ? get(winners[i]).name : i === n ? "Jetzt" : "–"}</b></p>`).join("")}</details></section>`;
+}
+let faculty = false,
+  tournament = false;
 const academyFormat = (n) =>
   n.toLocaleString("de-DE", { maximumFractionDigits: 2 });
 const school = () => schoolAt(s.start, day);
@@ -395,8 +446,20 @@ function rankings() {
       );
     })
     .join("");
-  return `<div class="switcher">${btn("roster:0", "Schüler", !faculty ? "active" : "")}${btn("roster:1", "Lehrkräfte", faculty ? "active" : "")}</div>
+  const nav = `<div class="switcher">${btn("roster:0", "Schüler", !faculty && !tournament ? "active" : "")}${btn("roster:1", "Lehrkräfte", faculty ? "active" : "")}${btn("roster:2", "Turnier", tournament ? "active" : "")}</div>`;
+  if (tournament) return nav + cup();
+  return `${nav}
  <article class="ranking"><div class="line"><h2>Rangliste</h2><small>Gesamtpunkte</small></div>${rows}</article>
+ ${
+   faculty
+     ? ""
+     : `<details class="ranking"><summary>Meine Klasse · Klasse ${s.playerClass ?? 1}</summary><p>Beim Klassenwechsel beginnt ein neues Turnier.</p><div class="row">${[
+         1, 2, 3,
+       ]
+         .filter((n) => n !== (s.playerClass ?? 1))
+         .map((n) => btn("setClass:" + n, "Klasse " + n))
+         .join("")}</div></details>`
+ }
  <details><summary>Wie wird trainiert?</summary><p>Die Rangliste zählt die sechs Grundwerte. Jeder trainiert seit deinem Starttag in seinem eigenen Tempo, auch wenn du pausierst. Die Tagesverteilung wechselt. Nach sieben Tagen ist der feste Wochenzuwachs erreicht. Du sammelst Punkte durch deine Habits.</p><p>Die Level der Akademie entsprechen je 200 Statpunkten über dem Startwert 6 einer Stufe. Dein Level folgt weiterhin deinen XP.</p></details>`;
 }
 function profile(id) {
@@ -632,7 +695,35 @@ document.onclick = (e) => {
   const [action, id, arg] = a.split(":"),
     h = s.habits.find((h) => h.id === id);
   if (action === "profile") return profile(+id);
+  if (action === "setClass") {
+    if (
+      confirm(
+        "In Klasse " +
+          id +
+          " wechseln und den bisherigen Turnierstand löschen?",
+      )
+    )
+      return sync((x) => {
+        x.playerClass = +id;
+        x.winners = [];
+      }, "Klasse gewechselt");
+    return;
+  }
+  if (action === "win" && +arg === (s.winners?.length ?? 0))
+    return sync((x) => {
+      (x.winners ??= []).push(+id);
+    }, "Sieg eingetragen");
+  if (action === "undoWin" && s.winners?.length)
+    return sync((x) => x.winners.pop(), "Sieg zurückgenommen");
+  if (
+    action === "restart" &&
+    confirm("Ergebnisse dieses Turniers löschen und neu starten?")
+  )
+    return sync((x) => {
+      x.winners = [];
+    }, "Neues Turnier");
   if (action === "roster") {
+    tournament = id === "2";
     faculty = id === "1";
     render();
     return;

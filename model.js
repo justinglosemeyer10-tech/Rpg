@@ -1,3 +1,4 @@
+import { validTournament } from "./tournament.js";
 export const stats = [
   "Leben",
   "Stärke",
@@ -154,6 +155,7 @@ export function validate(s, today) {
   }
   if (
     s.version !== 1 ||
+    !validTournament(s) ||
     !Array.isArray(s.habits) ||
     !s.habits.every(habit) ||
     new Set(s.habits.map((h) => h.id)).size !== s.habits.length ||
