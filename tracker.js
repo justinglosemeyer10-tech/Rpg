@@ -1,6 +1,7 @@
 import icons from "./icons.js";
 import {
   stats,
+  weeklyBonus,
   applyLoss,
   types,
   points,
@@ -12,7 +13,7 @@ import {
   summary,
   validate,
   settle,
-} from "./model.js?v=3";
+} from "./model.js?v=4";
 const $ = (q) => document.querySelector(q),
   dialog = $("dialog"),
   view = $("#view");
@@ -222,11 +223,26 @@ function row(h) {
     state = n + " / " + t;
     controls =
       act("minus", "Minus", "Einen abziehen") +
-      act("plus", "Plus", "Einen hinzufügen", "square tint");
+      (week && h.capped && done
+        ? '<button class="square green" type="button" disabled aria-label="Wochenmaximum erreicht">' +
+          icon("Check") +
+          "</button>"
+        : act("plus", "Plus", "Einen hinzufügen", "square tint"));
     if (limit)
       state +=
         " · " + (n > t ? "Überschritten" : n === t ? "Am Limit" : "Im Rahmen");
-    if (week) extra = progress(n, t);
+    if (week) {
+      state += h.capped ? " · Maximum " + t : "";
+      extra =
+        progress(n, t) +
+        '<small class="' +
+        (done ? "green" : "") +
+        '">' +
+        (done ? "Wochenbonus erhalten" : "Beim " + t + ". Mal") +
+        " · +" +
+        weeklyBonus +
+        " XP</small>";
+    }
   } else if (water) {
     state = n + " / " + t + " ml";
     controls = act("water", "Pencil", "Menge korrigieren");
@@ -253,7 +269,7 @@ function row(h) {
   } else controls = check;
   const good = limit ? n <= t : done;
   return `<section class="${water ? "water" : ""}"><div class="row"><i>${icon(h.icon)}</i><div class="grow"><strong>${esc(h.name)}</strong>
- <small>${h.d * 5} XP · ${info(h)}${streak && streak.d >= shift(day, -1) ? " · " + streak.n + " Tage" : ""}</small>
+ <small>${week ? "Pro Einheit sofort · +" : ""}${h.d * 5} XP · ${week ? "+" + h.d + " AP · " : ""}${info(h)}${streak && streak.d >= shift(day, -1) ? " · " + streak.n + " Tage" : ""}</small>
  ${state ? '<b class="' + (good ? "green" : limit ? "red" : "") + '">' + state + "</b>" : ""}</div>
  <div class="buttons">${editing ? act("edit", "Pencil", "Bearbeiten") : controls}</div></div>${editing ? "" : extra}</section>`;
 }
@@ -287,7 +303,7 @@ function habits() {
       "</article>"
     );
   };
-  return `<div class="line tools">${btn("editing", icon("Settings2") + (editing ? "Fertig" : "Bearbeiten"))}${btn("add", icon("Plus") + " Habit", "primary")}</div><div class="grid habitgrid"><div>${group("Heute", (t) => ["timer", "check"].includes(t))}${group("Tageslimits", (t) => t === "limit", "Gilt an Tagen mit Eintrag. Abrechnung um Mitternacht in Berlin.")}${ruleCard()}</div><div>${group("Trinken", (t) => t === "water")}${group("Diese Woche", (t) => t === "week", "Mo – So · Jede Einheit zählt. +25 XP beim Erreichen des Ziels.")}<details><summary>Belohnungen und Serien</summary><p>Alle sieben Tage in Folge erhältst du je täglichem Habit 25 XP extra. Wöchentliche Einheiten zählen sofort. Mit − entfernst du die letzte Einheit der Woche. Limits zählen auch ohne eigenen Eintrag, wenn du an dem Tag etwas anderes erfasst hast.</p></details></div></div>`;
+  return `<div class="line tools">${btn("editing", icon("Settings2") + (editing ? "Fertig" : "Bearbeiten"))}${btn("add", icon("Plus") + " Habit", "primary")}</div><div class="grid habitgrid"><div>${group("Heute", (t) => ["timer", "check"].includes(t))}${group("Tageslimits", (t) => t === "limit", "Gilt an Tagen mit Eintrag. Abrechnung um Mitternacht in Berlin.")}${ruleCard()}</div><div>${group("Trinken", (t) => t === "water")}${group("Diese Woche", (t) => t === "week", "Jede Einheit zählt sofort. Neue Woche ab Montag, 0 Uhr.")}<details><summary>Belohnungen und Serien</summary><p>Alle sieben Tage in Folge erhältst du je täglichem Habit 25 XP extra. Wöchentliche Einheiten zählen sofort. Mit − entfernst du die letzte Einheit der Woche. Limits zählen auch ohne eigenen Eintrag, wenn du an dem Tag etwas anderes erfasst hast.</p></details></div></div>`;
 }
 function history() {
   const keys = Object.keys(tot.days).sort().reverse();
@@ -478,6 +494,7 @@ function edit(h) {
         type,
         target,
         name,
+        ...(h?.capped ? { capped: true } : {}),
         d: +f.d,
         stats: distribution(),
         icon:
@@ -526,7 +543,7 @@ function edit(h) {
         timer: "Minuten",
         water: "Tagesziel in ml",
         limit: "Maximal pro Tag",
-        week: "Einheiten pro Woche",
+        week: h?.capped ? "Maximum pro Woche" : "Einheiten pro Woche",
       }[type] || "";
     $("#bottles").hidden = type !== "water";
     $("#preview").textContent =
@@ -621,6 +638,12 @@ document.onclick = (e) => {
         if (file.files[0].size > 3900000) throw Error();
         let data = JSON.parse(await file.files[0].text());
         if (!validate(data, day)) throw Error();
+        for (const entry of data.habits)
+          if (
+            entry.type === "week" &&
+            s.habits.some((h) => h.id === entry.id && h.capped)
+          )
+            entry.capped = true;
         if (s.rule && !data.rule) {
           data.rule = { name: s.rule.name, events: [] };
           data.habits = data.habits.filter((h) => h.id !== "h8");
@@ -670,35 +693,51 @@ document.onclick = (e) => {
   if (action === "start" && s.timer)
     return message("Es läuft bereits ein Timer.");
   let n = amount(s, h, day);
+  if (action === "plus" && h.type === "week" && h.capped && n >= h.target)
+    return message("Wochenmaximum erreicht.");
   if (action === "minus" && !n) return message("Noch kein Eintrag.");
   if (action === "stop" && !confirm("Timer zurücksetzen?")) return;
-  sync((x) => {
-    let t = x.timer;
-    if (action === "start")
-      x.timer = {
-        id,
-        end: now() + h.target * 60000,
-        remaining: h.target * 60000,
-      };
-    if (action === "pause" && t) {
-      if (t.end) {
-        t.remaining = Math.max(1, t.end - now());
-        t.end = null;
-      } else t.end = now() + t.remaining;
-    }
-    if (action === "stop") x.timer = null;
-    if (action === "toggle") {
-      if (t?.id === id) x.timer = null;
-      record(x, h, day, n ? 0 : h.target);
-    }
-    if (action === "drink") record(x, h, day, n + Number(arg));
-    if (["plus", "minus"].includes(action)) {
-      let d = day;
-      if (h.type === "week" && action === "minus")
-        while (d > monday(day) && !x.days[d]?.[id]?.n) d = shift(d, -1);
-      record(x, h, d, (x.days[d]?.[id]?.n || 0) + (action === "plus" ? 1 : -1));
-    }
-  });
+  sync(
+    (x) => {
+      let t = x.timer;
+      if (action === "start")
+        x.timer = {
+          id,
+          end: now() + h.target * 60000,
+          remaining: h.target * 60000,
+        };
+      if (action === "pause" && t) {
+        if (t.end) {
+          t.remaining = Math.max(1, t.end - now());
+          t.end = null;
+        } else t.end = now() + t.remaining;
+      }
+      if (action === "stop") x.timer = null;
+      if (action === "toggle") {
+        if (t?.id === id) x.timer = null;
+        record(x, h, day, n ? 0 : h.target);
+      }
+      if (action === "drink") record(x, h, day, n + Number(arg));
+      if (["plus", "minus"].includes(action)) {
+        let d = day;
+        if (h.type === "week" && action === "minus")
+          while (d > monday(day) && !x.days[d]?.[id]?.n) d = shift(d, -1);
+        record(
+          x,
+          h,
+          d,
+          (x.days[d]?.[id]?.n || 0) + (action === "plus" ? 1 : -1),
+        );
+      }
+    },
+    action === "plus" && h.type === "week"
+      ? info(h) +
+          " · +" +
+          h.d +
+          " AP" +
+          (n + 1 === h.target ? " · Wochenbonus inklusive" : "")
+      : undefined,
+  );
 };
 if (key) {
   sync();

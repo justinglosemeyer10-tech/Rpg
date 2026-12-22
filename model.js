@@ -32,7 +32,12 @@ export function points(h) {
   for (let i = 0; i < h.d; i++) p[h.stats[i % h.stats.length]]++;
   return p;
 }
+export const weeklyBonus = 25;
 export function record(s, h, d, n) {
+  if (h.type === "week" && h.capped) {
+    const previous = s.days[d]?.[h.id]?.n || 0;
+    if (n > previous && amount(s, h, d) + n - previous > h.target) return;
+  }
   s.start ??= d;
   let day = (s.days[d] ??= {});
   for (let a of s.habits)
@@ -61,7 +66,7 @@ export function summary(s, today) {
         const w = (weeks[key] ??= { n: 0, paid: false });
         w.n += h.n;
         if (w.n >= h.target && !w.paid) {
-          bonus = 25;
+          bonus = weeklyBonus;
           w.paid = true;
         }
       } else if (count) {

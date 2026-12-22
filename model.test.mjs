@@ -62,3 +62,22 @@ assert.equal(summary(test, shift(d, 8)).xp, 25);
 assert(validate(test, shift(d, 8)));
 test.rule.events.pop();
 assert.equal(summary(test, shift(d, 8)).values[0], 3.9);
+const capped = { ...weekly, capped: true, target: 3, d: 3, stats: [4, 5] };
+const sessions = { days: {}, habits: [capped] };
+for (const [i, n, xp, p] of [
+  [0, 1, 15, 1],
+  [0, 2, 30, 2],
+  [5, 1, 70, 3],
+  [6, 1, 70, 3],
+  [5, 0, 30, 2],
+  [6, 1, 70, 3],
+  [7, 1, 85, 4],
+]) {
+  const current = shift(d, i);
+  record(sessions, capped, current, n);
+  const result = summary(sessions, current);
+  assert.equal(result.xp, xp);
+  assert.deepEqual(result.values.slice(4, 6), [1 + 2 * p, 1 + p]);
+  assert.equal(result.ap, p * 3);
+}
+assert.equal(amount(sessions, capped, shift(d, 7)), 1);
