@@ -788,3 +788,173 @@ nav button.active svg {
     padding: 10px;
   }
 }
+.switcher {
+  display: flex;
+  margin-bottom: 16px;
+  gap: 6px;
+  border-radius: 14px;
+  background: #eaeaf3;
+  padding: 4px;
+  max-width: 440px;
+}
+.switcher button {
+  flex: 1;
+  background: transparent;
+}
+.switcher button.active {
+  background: white;
+  color: var(--purple);
+  box-shadow: 0 1px 5px #29254916;
+}
+.ranking,
+.switcher,
+.ranking + details {
+  max-width: 760px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.ranking .line {
+  margin-bottom: 14px;
+}
+.rankrow {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  padding: 10px 6px;
+  border-radius: 12px;
+  border-top: 1px solid var(--border);
+  color: inherit;
+  gap: 12px;
+}
+.rankrow .position {
+  width: 28px;
+  text-align: center;
+  color: var(--gray);
+}
+.rankrow img,
+.rankrow i,
+.comparison img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.rankrow i {
+  background: var(--purple);
+  color: white;
+  display: grid;
+  place-items: center;
+}
+.rankrow.myself {
+  background: #efedff;
+  color: var(--purple);
+}
+.rankname {
+  flex: 1;
+}
+.ranktotal {
+  text-align: right;
+}
+.rankrow > svg {
+  color: #9390a4;
+}
+dialog.comparison {
+  width: min(94vw, 485px);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.comparison .row {
+  align-items: flex-start;
+}
+.comparison img {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+}
+.comparison .square {
+  position: sticky;
+  top: 0;
+}
+.duel {
+  display: flex;
+  justify-content: space-between;
+  margin: 16px 0;
+  background: #f6f6fb;
+  padding: 12px;
+  border-radius: 12px;
+  text-align: center;
+}
+.legend {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.legend span {
+  color: var(--purple);
+}
+.legend span:last-child {
+  color: #b85414;
+}
+.radar .opponent {
+  fill: #ff9a342b;
+  stroke: #e27827;
+  stroke-width: 2.5;
+}
+.comparison .radar {
+  max-height: 240px;
+  margin: 0 auto;
+}
+.comparison table {
+  margin-bottom: 10px;
+}
+.comparison :is(th, td):not(:first-child) {
+  text-align: right;
+}
+.comparison td:nth-child(2) {
+  color: var(--purple);
+}
+.comparison td:nth-child(3) {
+  color: #b85414;
+}
+@media (max-width: 500px) {
+  nav button {
+    font-size: clamp(10px, 2.95vw, 13px);
+  }
+  article.ranking {
+    padding: 12px 8px;
+  }
+  .ranking .line {
+    padding: 0 6px;
+  }
+  .rankrow {
+    gap: 7px;
+    padding: 10px 2px;
+  }
+  .rankrow .position {
+    width: 20px;
+  }
+  .rankrow img,
+  .rankrow i {
+    width: 37px;
+    height: 37px;
+  }
+  .rankrow > svg {
+    width: 12px;
+  }
+  .rankrow small,
+  .duel small {
+    font-size: 11px;
+  }
+  .comparison :is(th, td) {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .comparison table {
+    table-layout: fixed;
+  }
+  .comparison th:first-child {
+    width: 38%;
+  }
+}

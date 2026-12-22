@@ -1,3 +1,4 @@
+import { schoolAt, total } from "./progression.js";
 import { mapView, mountMap } from "./map.js?v=6";
 import icons from "./icons.js";
 import {
@@ -152,8 +153,8 @@ async function sync(change, notice) {
 }
 const display = (n) => n.toLocaleString("de-DE", { maximumFractionDigits: 8 });
 const scale = () => Math.ceil(Math.max(2, ...tot.values.slice(0, 6)));
-function radar() {
-  const max = scale();
+function radar(other = []) {
+  const max = Math.max(scale(), ...other);
   const xy = (i, r) => [
     180 + Math.sin((i * Math.PI) / 3) * r,
     155 - Math.cos((i * Math.PI) / 3) * r,
@@ -179,6 +180,12 @@ function radar() {
         return `<path d="M180 155L${x} ${y}"/><text x="${a}" y="${b + 4}">${["Leben", "Stärke", "Magie", "Intelligenz", "Tempo", "Ausdauer"][i]}</text>`;
       })
       .join("") +
+    (other.length
+      ? poly(
+          other.map((n) => (108 * n) / max),
+          "opponent",
+        )
+      : "") +
     poly(v, "shape") +
     v
       .map((r, i) => {
@@ -344,9 +351,83 @@ function request(name, args = {}) {
   });
 }
 
+let faculty = false;
+const academyFormat = (n) =>
+  n.toLocaleString("de-DE", { maximumFractionDigits: 2 });
+const school = () => schoolAt(s.start, day);
+function rankings() {
+  const me = total(tot.values);
+  const people = school().filter((c) => (c.class === "Lehrer") === faculty);
+  if (!faculty) people.push({ id: 0, name: "Du", sum: me });
+  people.sort((a, b) => b.sum - a.sum || a.id - b.id);
+  let rank = 0;
+  const rows = people
+    .map((c, i) => {
+      if (!i || c.sum !== people[i - 1].sum) rank = i + 1;
+      const gap = c.sum - me;
+      const right = c.id
+        ? "<small>" +
+          (gap === 0
+            ? "Gleichauf"
+            : gap > 0
+              ? academyFormat(gap) + " vor dir"
+              : academyFormat(-gap) + " hinter dir") +
+          "</small>"
+        : "<small>Dein Stand</small>";
+      return btn(
+        c.id ? "profile:" + c.id : "nav:0",
+        '<b class="position">' +
+          rank +
+          "</b>" +
+          (c.id
+            ? '<img alt="" src="' + c.portrait + '">'
+            : "<i>" + icon("UserRound") + "</i>") +
+          '<span class="rankname">' +
+          c.name +
+          "<small>" +
+          (c.id ? c.class + " · +" + c.rate + "/Woche" : "Level " + tot.level) +
+          '</small></span><span class="ranktotal">' +
+          academyFormat(c.sum) +
+          right +
+          "</span>" +
+          icon("ChevronRight"),
+        "rankrow" + (!c.id ? " myself" : ""),
+      );
+    })
+    .join("");
+  return `<div class="switcher">${btn("roster:0", "Schüler", !faculty ? "active" : "")}${btn("roster:1", "Lehrkräfte", faculty ? "active" : "")}</div>
+ <article class="ranking"><div class="line"><h2>Rangliste</h2><small>Gesamtpunkte</small></div>${rows}</article>
+ <details><summary>Wie wird trainiert?</summary><p>Die Rangliste zählt die sechs Grundwerte. Jeder trainiert seit deinem Starttag in seinem eigenen Tempo, auch wenn du pausierst. Die Tagesverteilung wechselt. Nach sieben Tagen ist der feste Wochenzuwachs erreicht. Du sammelst Punkte durch deine Habits.</p><p>Die Level der Akademie entsprechen je 200 Statpunkten über dem Startwert 6 einer Stufe. Dein Level folgt weiterhin deinen XP.</p></details>`;
+}
+function profile(id) {
+  const c = school().find((c) => c.id === id);
+  if (!c) return;
+  const gap = c.sum - total(tot.values);
+  dialog.classList.add("comparison");
+  dialog.innerHTML = `<div class="row"><img alt="" src="${c.portrait}"><div class="grow"><small>${c.class} · Level ${c.level}</small><h2>${c.name}</h2><small>${c.sum} Punkte · ${c.mana} Mana</small></div>${btn("close", icon("X"), "square", "Schließen")}</div>
+ <p>${esc(c.statPreferences.notes)}</p>
+ <div class="duel"><div><small>Letzte 7 Tage</small><b>+${c.gained}</b></div><div><small>Pro Woche</small><b>+${c.rate}</b></div><div><small>${gap === 0 ? "Gleichauf" : gap > 0 ? "Vor dir" : "Hinter dir"}</small><b>${academyFormat(Math.abs(gap))}</b></div></div>
+ <div class="legend"><span>Du</span><span>${c.name}</span></div>
+ ${radar(c.values)}
+ <table><thead><tr><th>Attribut</th><th>Du</th><th>${c.name}</th><th>Plan/Wo.</th></tr></thead><tbody>${stats
+   .slice(0, 6)
+   .map(
+     (name, i) =>
+       `<tr><td>${name}</td><td>${academyFormat(tot.values[i])}</td><td>${c.values[i]}</td><td>+${c.growth[i]}</td></tr>`,
+   )
+   .join("")}</tbody></table>
+ <small>Geplanter Zuwachs je Trainingswoche für ${c.name}.</small>`;
+  dialog.onclose = () => {
+    dialog.classList.remove("comparison");
+    dialog.onclose = null;
+  };
+  dialog.showModal();
+}
+
 const tabs = [
   ["Charakter", "UserRound", character],
   ["Habits", "ListChecks", habits],
+  ["Akademie", "GraduationCap", rankings],
   ["Verlauf", "History", history],
   ["Karte", "Compass", mapView],
 ];
@@ -550,6 +631,12 @@ document.onclick = (e) => {
   if (!s) return;
   const [action, id, arg] = a.split(":"),
     h = s.habits.find((h) => h.id === id);
+  if (action === "profile") return profile(+id);
+  if (action === "roster") {
+    faculty = id === "1";
+    render();
+    return;
+  }
   if (action === "nav") {
     window.scrollTo(0, 0);
     page = +id;
