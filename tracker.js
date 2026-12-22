@@ -1,4 +1,4 @@
-import { schoolAt, total } from "./progression.js";
+import { schoolAt, total } from "./progression.js?v=8";
 import { mapView, mountMap } from "./map.js?v=6";
 import icons from "./icons.js";
 import {
