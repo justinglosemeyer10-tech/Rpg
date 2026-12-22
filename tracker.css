@@ -623,3 +623,15 @@ nav button.active svg {
     font-size: 11px;
   }
 }
+.rule {
+  margin-top: 14px;
+}
+.rule .red {
+  background: #fff1f4;
+}
+.atlas button {
+  background: #6144a9;
+  box-shadow:
+    0 2px 6px #30245777,
+    0 0 0 6px #ffffff50;
+}

@@ -1,6 +1,7 @@
 import icons from "./icons.js";
 import {
   stats,
+  applyLoss,
   types,
   points,
   amount,
@@ -11,7 +12,7 @@ import {
   summary,
   validate,
   settle,
-} from "./model.js";
+} from "./model.js?v=3";
 const $ = (q) => document.querySelector(q),
   dialog = $("dialog"),
   view = $("#view");
@@ -147,27 +148,33 @@ async function sync(change, notice) {
     busy = false;
   }
 }
+const display = (n) => n.toLocaleString("de-DE", { maximumFractionDigits: 8 });
+const scale = () => Math.ceil(Math.max(2, ...tot.values.slice(0, 6)));
 function radar() {
-  const max = Math.max(2, ...tot.values);
+  const max = scale();
   const xy = (i, r) => [
-    180 + Math.sin((i * Math.PI) / 4) * r,
-    155 - Math.cos((i * Math.PI) / 4) * r,
+    180 + Math.sin((i * Math.PI) / 3) * r,
+    155 - Math.cos((i * Math.PI) / 3) * r,
   ];
   const poly = (r, cls) =>
     '<polygon class="' +
     cls +
     '" points="' +
-    stats.map((_, i) => xy(i, typeof r === "number" ? r : r[i])).join(" ") +
+    stats
+      .slice(0, 6)
+      .map((_, i) => xy(i, typeof r === "number" ? r : r[i]))
+      .join(" ") +
     '"/>';
-  let v = tot.values.map((n) => (108 * n) / max);
+  let v = tot.values.slice(0, 6).map((n) => (108 * n) / max);
   return (
-    '<svg class="radar" viewBox="0 0 360 310" role="img" aria-label="Achteck der acht Charakterwerte">' +
+    '<svg class="radar" viewBox="0 0 360 310" role="img" aria-label="Sechseck der sechs Grundwerte">' +
     [108, 81, 54, 27].map((r) => poly(r, "ring")).join("") +
     stats
+      .slice(0, 6)
       .map((name, i) => {
         const [x, y] = xy(i, 108),
           [a, b] = xy(i, 137);
-        return `<path d="M180 155L${x} ${y}"/><text x="${a}" y="${b + 4}">${["Leben", "Stärke", "Magie", "Intelligenz", "Tempo", "Ausdauer", "Mana", "AP"][i]}</text>`;
+        return `<path d="M180 155L${x} ${y}"/><text x="${a}" y="${b + 4}">${["Leben", "Stärke", "Magie", "Intelligenz", "Tempo", "Ausdauer"][i]}</text>`;
       })
       .join("") +
     poly(v, "shape") +
@@ -184,10 +191,10 @@ const progress = (n, t) =>
   `<div class="track"><div style="width:${Math.min(100, (n * 100) / t)}%"></div></div>`;
 function character() {
   return `<div class="hero"><div class="crest">${icon("Compass")}</div><div class="grow"><div class="line"><h2>Level ${tot.level}</h2><strong>${tot.xp % 1000} / 1.000 XP</strong></div>${progress(tot.xp % 1000, 1000)}<div class="line"><span>${tot.xp} XP insgesamt</span><span>${tot.ap} AP</span></div></div></div>
- <div class="grid"><article><div class="line"><h2>Profil</h2><small>Skala bis ${Math.max(2, ...tot.values)}</small></div>${radar()}</article>
- <article><h2>Werte</h2><table><thead><tr><th>Attribut</th><th>Aktuell</th></tr></thead><tbody>${stats.map((name, i) => `<tr><td><span style="color:${colors[i]}">${icon(labels[i])}</span>${name}</td><td>${tot.values[i]}</td></tr>`).join("")}</tbody></table></article></div>
+ <div class="grid"><article><div class="line"><h2>Profil</h2><small>Skala bis ${display(scale())}</small></div>${radar()}</article>
+ <article><h2>Werte</h2><table><thead><tr><th>Attribut</th><th>Aktuell</th></tr></thead><tbody>${stats.map((name, i) => `<tr><td><span style="color:${colors[i]}">${icon(labels[i])}</span>${name}</td><td>${display(tot.values[i])}</td></tr>`).join("")}</tbody></table></article></div>
  <article class="line"><div><h2>Heute</h2><small>${tot.days[day]?.xp || 0} XP verdient</small></div>${btn("nav:1", "Zu den Habits " + icon("ChevronRight"), "primary")}</article>
- <details><summary>Wie entstehen meine Werte?</summary><p>Jede Schwierigkeitsstufe bringt 5 XP, 1 Statpunkt und 1 AP. Alle 1.000 XP steigst du ein Level auf. Mana ist die abgerundete Summe von Magie und Intelligenz geteilt durch vier, mindestens 1. Die acht Achsen teilen sich eine Skala. Tempo steht für Geschwindigkeit.</p></details>`;
+ <details><summary>Wie entstehen meine Werte?</summary><p>Jede Schwierigkeitsstufe bringt 5 XP, 1 Statpunkt und 1 AP. Alle 1.000 XP steigst du ein Level auf. Mana ist die abgerundete Summe von Magie und Intelligenz geteilt durch vier, mindestens 1. Die sechs Achsen teilen sich eine Skala. Tempo steht für Geschwindigkeit.</p></details>`;
 }
 function row(h) {
   const n = amount(s, h, day),
@@ -250,6 +257,15 @@ function row(h) {
  ${state ? '<b class="' + (good ? "green" : limit ? "red" : "") + '">' + state + "</b>" : ""}</div>
  <div class="buttons">${editing ? act("edit", "Pencil", "Bearbeiten") : controls}</div></div>${editing ? "" : extra}</section>`;
 }
+function ruleCard() {
+  if (!s.rule) return "";
+  const events = s.rule.events,
+    last = events.at(-1);
+  return `<article><div class="line"><h2>${esc(s.rule.name)}</h2><small>Dauerhaft · Limit 0</small></div>
+ <p>Jeder bestätigte Eintrag zieht sofort 10 % von jedem der sechs aktuellen Grundwerte ab. Kein Wochenreset.</p>
+ <div class="line rule"><small>${events.length} Einträge</small>${btn("loss", "Eintragen", "red")}</div>
+ ${last ? btn("undoLoss", icon("Undo2") + " Letzten Eintrag korrigieren", "full") : ""}</article>`;
+}
 function habits() {
   const group = (title, filter, sub = "") => {
     let list = s.habits.filter((h) => filter(h.type));
@@ -271,7 +287,7 @@ function habits() {
       "</article>"
     );
   };
-  return `<div class="line tools">${btn("editing", icon("Settings2") + (editing ? "Fertig" : "Bearbeiten"))}${btn("add", icon("Plus") + " Habit", "primary")}</div><div class="grid habitgrid"><div>${group("Heute", (t) => ["timer", "check"].includes(t))}${group("Tageslimits", (t) => t === "limit", "Gilt an Tagen mit Eintrag. Abrechnung um Mitternacht in Berlin.")}</div><div>${group("Trinken", (t) => t === "water")}${group("Diese Woche", (t) => t === "week", "Mo – So · Jede Einheit zählt. +25 XP beim Erreichen des Ziels.")}<details><summary>Belohnungen und Serien</summary><p>Alle sieben Tage in Folge erhältst du je täglichem Habit 25 XP extra. Wöchentliche Einheiten zählen sofort. Mit − entfernst du die letzte Einheit der Woche. Limits zählen auch ohne eigenen Eintrag, wenn du an dem Tag etwas anderes erfasst hast.</p></details></div></div>`;
+  return `<div class="line tools">${btn("editing", icon("Settings2") + (editing ? "Fertig" : "Bearbeiten"))}${btn("add", icon("Plus") + " Habit", "primary")}</div><div class="grid habitgrid"><div>${group("Heute", (t) => ["timer", "check"].includes(t))}${group("Tageslimits", (t) => t === "limit", "Gilt an Tagen mit Eintrag. Abrechnung um Mitternacht in Berlin.")}${ruleCard()}</div><div>${group("Trinken", (t) => t === "water")}${group("Diese Woche", (t) => t === "week", "Mo – So · Jede Einheit zählt. +25 XP beim Erreichen des Ziels.")}<details><summary>Belohnungen und Serien</summary><p>Alle sieben Tage in Folge erhältst du je täglichem Habit 25 XP extra. Wöchentliche Einheiten zählen sofort. Mit − entfernst du die letzte Einheit der Woche. Limits zählen auch ohne eigenen Eintrag, wenn du an dem Tag etwas anderes erfasst hast.</p></details></div></div>`;
 }
 function history() {
   const keys = Object.keys(tot.days).sort().reverse();
@@ -296,7 +312,7 @@ function history() {
     })
     .join("")}</div></article>
  <div class="grid"><article><h2>Tage mit Einträgen</h2>${keys.map((k) => btn("date:" + k, pretty(k) + "<b>" + tot.days[k].xp + " XP</b>", k === d ? "line full tint" : "line full")).join("") || "<p>Noch keine Einträge.</p>"}</article>
- <article><h2>${pretty(d)}</h2><p>${a?.xp || 0} XP · ${a?.points || 0} AP · inkl. ${a?.bonus || 0} Bonus-XP</p>${a?.items.map((h) => '<section class="line">' + esc(h.name) + " · " + h.n + (h.type === "water" ? " ml" : "") + "<b>" + (h.type === "limit" && d === day ? "Offen" : h.count * h.d * 5 + h.bonus + " XP") + "</b></section>").join("") || ""}</article></div>
+ <article><h2>${pretty(d)}</h2><p>${a?.xp || 0} XP · ${a?.points || 0} AP · inkl. ${a?.bonus || 0} Bonus-XP</p>${a?.penalties ? '<section class="line">' + esc(s.rule.name) + "<b>" + a.penalties + " × −10 %</b></section>" : ""}${a?.items.map((h) => '<section class="line">' + esc(h.name) + " · " + h.n + (h.type === "water" ? " ml" : "") + "<b>" + (h.type === "limit" && d === day ? "Offen" : h.count * h.d * 5 + h.bonus + " XP") + "</b></section>").join("") || ""}</article></div>
  <article class="buttons">${btn("export", icon("Download") + " JSON sichern")}${btn("import", icon("Upload") + " Importieren")}<input hidden type="file" id="file" accept=".json"></article>`;
 }
 function request(name, args = {}) {
@@ -312,7 +328,7 @@ function request(name, args = {}) {
 }
 
 function world() {
-  return '<article class="world"><div class="atlas"><img alt="Nordmark" src="atlas.svg" width="800" height="500"><button hidden aria-label="Ereignis ansehen">✦</button></div><div role="status" tabindex="-1"><h2>Karte wird geladen …</h2><p></p></div></article>';
+  return '<article class="world"><div class="atlas"><img alt="Inselkarte mit Akademie, Gebirge, Wald und Hafen" src="atlas.svg?v=3" width="900" height="760"><button hidden aria-label="Ereignis ansehen">✦</button></div><div role="status" tabindex="-1"><h2>Karte wird geladen …</h2><p></p></div></article>';
 }
 let loadingMap = false;
 async function refreshMap() {
@@ -356,12 +372,6 @@ const tabs = [
 function render() {
   day = date(now());
   tot = summary(s, day);
-  $("#bar").innerHTML =
-    '<div class="brand">' +
-    icon("Compass") +
-    ' Nordmark</div><span class="online">' +
-    icon("CloudCheck") +
-    " Online</span>";
   const nav = $("nav");
   nav.hidden = false;
   if (!nav.children.length)
@@ -374,9 +384,11 @@ function render() {
     else el.removeAttribute("aria-current");
   });
   view.innerHTML =
-    '<small class="date">' +
+    '<div class="line"><small class="date">' +
     pretty(day) +
-    "</small><h1>" +
+    '</small><span class="online">' +
+    icon("CloudCheck") +
+    " Online</span></div><h1>" +
     tabs[page][0] +
     "</h1>" +
     tabs[page][2]();
@@ -570,6 +582,22 @@ document.onclick = (e) => {
     return;
   }
   if (busy) return message("Datenabgleich läuft. Bitte erneut tippen.");
+  if (action === "loss" || action === "undoLoss") {
+    const undo = action === "undoLoss";
+    if (undo && !s.rule.events.length) return;
+    const question = undo
+      ? "Letzten Eintrag rückgängig machen und die abgezogenen Punkte wiederherstellen?"
+      : "Jetzt 10 % von allen sechs Grundwerten abziehen? Zukünftige Punkte zählen voll.";
+    if (confirm(s.rule.name + " · " + question))
+      sync(
+        (x) => {
+          if (undo) x.rule.events.pop();
+          else applyLoss(x, date(now()));
+        },
+        undo ? "Eintrag korrigiert" : "−10 % auf alle Grundwerte",
+      );
+    return;
+  }
   if (action === "editing") {
     editing = !editing;
     render();
@@ -580,7 +608,7 @@ document.onclick = (e) => {
     link.href = URL.createObjectURL(
       new Blob([JSON.stringify(s, null, 2)], { type: "application/json" }),
     );
-    link.download = "Nordmark-" + day + ".json";
+    link.download = "Tracker-" + day + ".json";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 3000);
     return;
@@ -593,6 +621,15 @@ document.onclick = (e) => {
         if (file.files[0].size > 3900000) throw Error();
         let data = JSON.parse(await file.files[0].text());
         if (!validate(data, day)) throw Error();
+        if (s.rule && !data.rule) {
+          data.rule = { name: s.rule.name, events: [] };
+          data.habits = data.habits.filter((h) => h.id !== "h8");
+          for (const [d, entries] of Object.entries(data.days))
+            if (entries.h8) {
+              if (d === day) delete entries.h8;
+              else entries.h8.name = "Früheres Limit";
+            }
+        }
         if (
           confirm(
             data.habits.length +
@@ -685,5 +722,5 @@ if (key) {
 } else {
   $("#status").textContent = "";
   view.innerHTML =
-    "<article><h2>Nordmark · Habit Tracker</h2><p>Öffne deinen persönlichen Tracker-Link aus dem Chat. Speichere ihn als Lesezeichen für den nächsten Besuch.</p></article>";
+    "<article><h2>Habit Tracker</h2><p>Öffne deinen persönlichen Tracker-Link aus dem Chat. Speichere ihn als Lesezeichen für den nächsten Besuch.</p></article>";
 }

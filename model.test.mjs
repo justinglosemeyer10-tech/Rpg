@@ -41,3 +41,24 @@ assert(validate(s, "2026-03-30"));
 record(s, weekly, "2026-03-30", 45);
 assert(summary(s, "2026-03-30").level > 1);
 console.log("OK");
+import { applyLoss } from "./model.js";
+const test = {
+  version: 1,
+  days: {},
+  habits: [daily],
+  rule: { name: "Test", events: [] },
+  bottles: [250],
+};
+applyLoss(test, d);
+assert.deepEqual(summary(test, d).values, [0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 1, 0]);
+applyLoss(test, d);
+assert.equal(summary(test, d).values[0], 0.81);
+record(test, daily, shift(d, 8), 1);
+assert.deepEqual(
+  summary(test, shift(d, 8)).values,
+  [3.81, 2.81, 0.81, 0.81, 0.81, 0.81, 1, 5],
+);
+assert.equal(summary(test, shift(d, 8)).xp, 25);
+assert(validate(test, shift(d, 8)));
+test.rule.events.pop();
+assert.equal(summary(test, shift(d, 8)).values[0], 3.9);

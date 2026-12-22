@@ -79,6 +79,16 @@ export function summary(s, today) {
     day.xp = day.points * 5 + day.bonus;
     xp += day.xp;
   }
+  for (const entry of s.rule?.events ?? []) {
+    const day = (days[entry.date] ??= {
+      xp: 0,
+      items: [],
+      bonus: 0,
+      points: 0,
+    });
+    day.penalties = (day.penalties || 0) + 1;
+    values = values.map((v, i) => Math.max(0, round(v - entry.loss[i])));
+  }
   values.push(Math.max(1, Math.floor((values[2] + values[3]) / 4)), ap);
   return { values, xp, ap, level: Math.floor(xp / 1000) + 1, days, streaks };
 }
@@ -92,8 +102,35 @@ export function settle(s, now) {
   }
   return false;
 }
+const round = (v) => Math.round(v * 1e8) / 1e8;
+export function applyLoss(s, d) {
+  const loss = summary(s, d)
+    .values.slice(0, 6)
+    .map((v) => round(v / 10));
+  s.rule.events.push({ date: d, loss });
+  s.start ??= d;
+}
 export function validate(s, today) {
   const valid = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  if (
+    s.rule !== undefined &&
+    (!s.rule ||
+      typeof s.rule.name !== "string" ||
+      !s.rule.name.trim() ||
+      s.rule.name.length > 60 ||
+      !Array.isArray(s.rule.events) ||
+      !s.rule.events.every(
+        (e) =>
+          typeof e.date === "string" &&
+          /^\d{4}-\d\d-\d\d$/.test(e.date) &&
+          e.date <= today &&
+          shift(e.date, 0) === e.date &&
+          Array.isArray(e.loss) &&
+          e.loss.length === 6 &&
+          e.loss.every((n) => Number.isFinite(n) && n >= 0),
+      ))
+  )
+    return false;
   function habit(h) {
     return (
       typeof h.id === "string" &&
