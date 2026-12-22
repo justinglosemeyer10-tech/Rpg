@@ -1,31 +1,58 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Kartentest</title>
-<style>
-body{margin:0 auto;width:min(92%,880px);font:16px/1.5 system-ui;background:#102e30;color:#f8efd9;padding:5vh 0}
-header{display:flex;align-items:center;justify-content:space-between}small{color:#ebc282;letter-spacing:2px}h1,h2{font:normal clamp(30px,5vw,46px) Georgia;margin:12px 0 24px}h2{font-size:25px;margin:0}section{position:relative}svg{display:block;width:100%;border-radius:16px}article{padding:22px;border-radius:14px;background:#1a4142;margin-top:18px}p{margin:8px 0 0;color:#d4e4db}button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:3px solid ivory;background:#9c381e;color:white;font-size:22px;width:38px;height:38px;box-shadow:0 2px 6px #0005}aside{font-size:14px;color:#b8d5ca;margin-top:16px}
-</style>
-<header><small>KARTENTEST</small><span>✧</span></header><h1>Weltkarte</h1>
-<section><img width="900" height="760" style="display:block;width:100%;height:auto;border-radius:16px" src="atlas.svg?v=3" alt="Inselkarte">
-<button hidden aria-label="Ereignis ansehen">✦</button></section>
-<article tabindex="-1" aria-live="polite"><h2>Verbindung wird geprüft …</h2><p></p></article><aside></aside>
-<script>
-const code=location.hash.slice(1), el=s=>document.querySelector(s), pin=el('button')
-pin.onclick=()=>el('article').focus()
-function render(title,body){if(el('h2').textContent!==title)el('h2').textContent=title;if(el('p').textContent!==body)el('p').textContent=body}
-let busy=false
-async function sync(){
- if(!code){render('Testlink benötigt','Öffne den vollständigen Link aus deinem Chat.');return}
- if(busy||document.hidden)return
- busy=true
- try{
- const res=await fetch('https://teiykpctpnjmxkmwoklu.supabase.co/rest/v1/rpc/kartenprobe_lesen',{method:'POST',headers:{apikey:'sb_publishable_Sjsrp1OEO4y5mEAVxSU4Lg_2cYcz-q8','Content-Type':'application/json'},body:JSON.stringify({code}),signal:AbortSignal.timeout(9000)})
- if(!res.ok)throw Error()
- const [e]=await res.json()
- pin.hidden=!e
- if(e){pin.style.left=e.x+'%';pin.style.top=e.y+'%';render(e.title,e.description)}
- else render('Noch kein Signal','Sobald Dot den Testhändler einträgt, erscheint hier seine Markierung.')
- el('aside').textContent='Zuletzt geprüft um '+new Date().toLocaleTimeString('de-DE')+' · Aktualisiert sich automatisch'
- }catch{el('aside').textContent='Verbindung unterbrochen · Neuer Versuch läuft automatisch';if(pin.hidden)render('Verbindung fehlgeschlagen','Bitte prüfe deine Internetverbindung.')}
- finally{busy=false}
-}
-sync();setInterval(sync,4000);document.addEventListener('visibilitychange',sync);window.onhashchange=()=>location.reload()
-</script></html>
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><meta name="referrer" content="no-referrer" /><title>Die neun Reiche</title
+  ><link rel="stylesheet" href="tracker.css?v=5" />
+  <main>
+    <h1>Weltkarte</h1>
+    <div id="map"></div>
+  </main>
+  <script type="module">
+    import { mapView, mountMap } from "./map.js";
+    const container = document.querySelector("#map");
+    container.innerHTML = mapView();
+    const card = container.firstElementChild;
+    mountMap(card);
+    const code = location.hash.slice(1),
+      el = (s) => document.querySelector(s),
+      pin = el(".merchant");
+    let busy = false;
+    async function sync() {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        if (!code) throw Error();
+        const res = await fetch(
+          "https://teiykpctpnjmxkmwoklu.supabase.co/rest/v1/rpc/kartenprobe_lesen",
+          {
+            method: "POST",
+            headers: {
+              apikey: "sb_publishable_Sjsrp1OEO4y5mEAVxSU4Lg_2cYcz-q8",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ code }),
+            signal: AbortSignal.timeout(9000),
+          },
+        );
+        if (!res.ok) throw Error();
+        const [e] = await res.json();
+        pin.hidden = !e;
+        if (e) card.locate(e.x, e.y);
+        el(".news h2").textContent = e?.title || "Keine aktiven Ereignisse";
+        el(".news p").textContent = e?.description || "";
+      } catch {
+        el(".news h2").textContent = code
+          ? "Verbindung unterbrochen"
+          : "Testlink benötigt";
+      } finally {
+        busy = false;
+      }
+    }
+    sync();
+    setInterval(sync, 4000);
+    document.addEventListener("visibilitychange", sync);
+    window.onhashchange = () => location.reload();
+  </script>
+</html>

@@ -1,3 +1,4 @@
+import { mapView, mountMap } from "./map.js";
 import icons from "./icons.js";
 import {
   stats,
@@ -343,17 +344,14 @@ function request(name, args = {}) {
   });
 }
 
-function world() {
-  return '<article class="world"><div class="atlas"><img alt="Inselkarte mit Akademie, Gebirge, Wald und Hafen" src="atlas.svg?v=3" width="900" height="760"><button hidden aria-label="Ereignis ansehen">✦</button></div><div role="status" tabindex="-1"><h2>Karte wird geladen …</h2><p></p></div></article>';
-}
 let loadingMap = false;
 async function refreshMap() {
   const card = $(".world");
   if (!card || document.hidden || loadingMap) return;
   loadingMap = true;
-  const title = card.querySelector("h2"),
-    description = card.querySelector("p"),
-    pin = card.querySelector("button");
+  const title = card.querySelector(".news h2"),
+    description = card.querySelector(".news p"),
+    pin = card.querySelector(".merchant");
   try {
     const res = await request("rpg_world");
     if (!res.ok) throw Error();
@@ -364,8 +362,7 @@ async function refreshMap() {
     if (description.textContent !== text) description.textContent = text;
     pin.hidden = !event;
     if (event) {
-      pin.style.left = event.x + "%";
-      pin.style.top = event.y + "%";
+      card.locate(event.x, event.y);
       pin.onclick = () => card.querySelector("[role=status]").focus();
     }
   } catch {
@@ -383,7 +380,7 @@ const tabs = [
   ["Charakter", "UserRound", character],
   ["Habits", "ListChecks", habits],
   ["Verlauf", "History", history],
-  ["Karte", "Compass", world],
+  ["Karte", "Compass", mapView],
 ];
 function render() {
   day = date(now());
@@ -408,6 +405,7 @@ function render() {
     tabs[page][0] +
     "</h1>" +
     tabs[page][2]();
+  if ($(".world")) mountMap($(".world"));
   refreshMap();
   tick();
 }
