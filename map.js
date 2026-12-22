@@ -31,17 +31,16 @@ function academy() {
 export function mapView() {
   return `<article class="world">
  <div class="maphead"><h2>Die neun Reiche</h2><div><button data-zoom="out" aria-label="Verkleinern">−</button><button data-zoom="reset" aria-label="Gesamtansicht">100 %</button><button data-zoom="in" aria-label="Vergrößern">+</button></div></div>
- <div class="mapframe" aria-label="Weltkarte"><div class="land"></div><button class="merchant" aria-label="Ereignis ansehen" hidden>✦</button></div>
- <div class="mapinfo"><div><strong>Hauptstadt · Akademie</strong><small>Dein Standort · X 50 · Y 50</small></div><button class="home">Zu mir</button></div>
+ <div class="mapframe" aria-label="Weltkarte"><div class="land"></div></div>
+ <div class="mapinfo"><div><strong>Hauptstadt · Akademie</strong><small>Zentrum · X 50 · Y 50</small></div></div>
  <details class="school"><summary>Akademie · 12 Schüler und 3 Lehrkräfte</summary>${academy()}</details>
- <div class="news" role="status" tabindex="-1"><h2>Ereignisse werden geladen …</h2><p></p></div></article>`;
+ </article>`;
 }
 export function mountMap(root) {
   map ??= window.FantasyWorldMap.create();
   const q = (s) => root.querySelector(s),
     frame = q(".mapframe"),
     land = q(".land"),
-    pin = q(".merchant"),
     school = q(".school");
   land.append(map.canvas);
   let scale = 1,
@@ -56,7 +55,7 @@ export function mountMap(root) {
     b.innerHTML = "<span>" + (i === 0 ? "Akademie" : city.name) + "</span>";
     b.setAttribute(
       "aria-label",
-      i === 0 ? "Hauptstadt · Deine Akademie" : city.name,
+      i === 0 ? "Hauptstadt · Akademie" : city.name,
     );
     b.onclick = () => select(city.x, city.y, city);
     frame.append(b);
@@ -70,7 +69,7 @@ export function mountMap(root) {
         : city?.name || type;
     q(".mapinfo small").textContent =
       (city?.kind === "Hauptstadt"
-        ? "Dein Standort"
+        ? "Zentrum"
         : city?.kind || map.terrainNames[map.biomeAt(x, y)]) +
       " · X " +
       x +
@@ -93,17 +92,10 @@ export function mountMap(root) {
     markers.forEach((el, i) =>
       place(el, map.cities[i].x + 0.5, map.cities[i].y + 0.5),
     );
-    if (pin.dataset.x) place(pin, +pin.dataset.x, +pin.dataset.y);
     q("[data-zoom=reset]").textContent = Math.round(scale * 100) + " %";
     q("[data-zoom=out]").disabled = scale <= 1;
     q("[data-zoom=in]").disabled = scale >= 8;
   }
-  root.locate = (x, y) => {
-    pin.dataset.x = x;
-    pin.dataset.y = y;
-    draw();
-  };
-  pin.onclick = () => q(".news").focus();
   function zoom(z, x = 0.5, y = 0.5) {
     const next = clamp(z, 1, 8);
     tx = x - ((x - tx) * next) / scale;
@@ -111,12 +103,6 @@ export function mountMap(root) {
     scale = next;
     draw();
   }
-  q(".home").onclick = () => {
-    scale = 3;
-    tx = ty = 0.5 - 0.505 * scale;
-    draw();
-    select(50, 50, map.cities[0]);
-  };
   for (let b of root.querySelectorAll("[data-zoom]"))
     b.onclick = () =>
       zoom(

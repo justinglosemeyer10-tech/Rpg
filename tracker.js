@@ -1,4 +1,4 @@
-import { mapView, mountMap } from "./map.js";
+import { mapView, mountMap } from "./map.js?v=6";
 import icons from "./icons.js";
 import {
   stats,
@@ -344,38 +344,6 @@ function request(name, args = {}) {
   });
 }
 
-let loadingMap = false;
-async function refreshMap() {
-  const card = $(".world");
-  if (!card || document.hidden || loadingMap) return;
-  loadingMap = true;
-  const title = card.querySelector(".news h2"),
-    description = card.querySelector(".news p"),
-    pin = card.querySelector(".merchant");
-  try {
-    const res = await request("rpg_world");
-    if (!res.ok) throw Error();
-    const [event] = await res.json();
-    const name = event?.title || "Keine aktiven Ereignisse";
-    if (title.textContent !== name) title.textContent = name;
-    const text = event?.description || "";
-    if (description.textContent !== text) description.textContent = text;
-    pin.hidden = !event;
-    if (event) {
-      card.locate(event.x, event.y);
-      pin.onclick = () => card.querySelector("[role=status]").focus();
-    }
-  } catch {
-    title.textContent = "Verbindung zur Karte unterbrochen";
-    description.textContent = "Die Karte wird automatisch neu geladen.";
-    pin.hidden = true;
-  } finally {
-    loadingMap = false;
-    if (!card.isConnected) refreshMap();
-  }
-}
-setInterval(refreshMap, 4000);
-document.addEventListener("visibilitychange", refreshMap);
 const tabs = [
   ["Charakter", "UserRound", character],
   ["Habits", "ListChecks", habits],
@@ -406,7 +374,6 @@ function render() {
     "</h1>" +
     tabs[page][2]();
   if ($(".world")) mountMap($(".world"));
-  refreshMap();
   tick();
 }
 function tick() {

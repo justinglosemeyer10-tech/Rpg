@@ -4,55 +4,16 @@
     name="viewport"
     content="width=device-width, initial-scale=1"
   /><meta name="referrer" content="no-referrer" /><title>Die neun Reiche</title
-  ><link rel="stylesheet" href="tracker.css?v=5" />
+  ><link rel="stylesheet" href="tracker.css?v=6" />
   <main>
     <h1>Weltkarte</h1>
     <div id="map"></div>
   </main>
   <script type="module">
-    import { mapView, mountMap } from "./map.js";
+    import { mapView, mountMap } from "./map.js?v=6";
     const container = document.querySelector("#map");
     container.innerHTML = mapView();
     const card = container.firstElementChild;
     mountMap(card);
-    const code = location.hash.slice(1),
-      el = (s) => document.querySelector(s),
-      pin = el(".merchant");
-    let busy = false;
-    async function sync() {
-      if (busy || document.hidden) return;
-      busy = true;
-      try {
-        if (!code) throw Error();
-        const res = await fetch(
-          "https://teiykpctpnjmxkmwoklu.supabase.co/rest/v1/rpc/kartenprobe_lesen",
-          {
-            method: "POST",
-            headers: {
-              apikey: "sb_publishable_Sjsrp1OEO4y5mEAVxSU4Lg_2cYcz-q8",
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ code }),
-            signal: AbortSignal.timeout(9000),
-          },
-        );
-        if (!res.ok) throw Error();
-        const [e] = await res.json();
-        pin.hidden = !e;
-        if (e) card.locate(e.x, e.y);
-        el(".news h2").textContent = e?.title || "Keine aktiven Ereignisse";
-        el(".news p").textContent = e?.description || "";
-      } catch {
-        el(".news h2").textContent = code
-          ? "Verbindung unterbrochen"
-          : "Testlink benötigt";
-      } finally {
-        busy = false;
-      }
-    }
-    sync();
-    setInterval(sync, 4000);
-    document.addEventListener("visibilitychange", sync);
-    window.onhashchange = () => location.reload();
   </script>
 </html>

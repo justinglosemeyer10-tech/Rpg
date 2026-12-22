@@ -717,27 +717,13 @@ nav button.active svg {
 .town.chosen span {
   outline: 2px solid white;
 }
-.mapframe .merchant {
-  background: #6041b8;
-  border: 2px solid #fff;
-  box-shadow:
-    0 0 0 4px #fff4,
-    0 1px 5px #24203166;
-  width: 27px;
-  height: 27px;
-  font-size: 17px;
-}
 .mapinfo {
   margin-bottom: 16px;
-}
-.mapinfo button {
-  color: var(--purple);
-  background: #efedff;
 }
 .school {
   border-radius: 12px;
   padding: 14px;
-  margin: 12px 0 18px;
+  margin: 12px 0 0;
 }
 .school summary {
   font-size: 14px;
