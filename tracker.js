@@ -82,18 +82,7 @@ function message(text) {
   toastTimeout = setTimeout(() => ($("#toast").hidden = true), 3600);
 }
 async function rpc(replacement = null) {
-  let res = await fetch(
-    "https://teiykpctpnjmxkmwoklu.supabase.co/rest/v1/rpc/rpg_tracker",
-    {
-      method: "POST",
-      headers: {
-        apikey: "sb_publishable_Sjsrp1OEO4y5mEAVxSU4Lg_2cYcz-q8",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ access_code: key, known: rev, replacement }),
-      signal: AbortSignal.timeout(12000),
-    },
-  );
+  const res = await request("rpg_tracker", { known: rev, replacement });
   const result = await res.json();
   if (!res.ok)
     throw Error(
@@ -310,33 +299,88 @@ function history() {
  <article><h2>${pretty(d)}</h2><p>${a?.xp || 0} XP · ${a?.points || 0} AP · inkl. ${a?.bonus || 0} Bonus-XP</p>${a?.items.map((h) => '<section class="line">' + esc(h.name) + " · " + h.n + (h.type === "water" ? " ml" : "") + "<b>" + (h.type === "limit" && d === day ? "Offen" : h.count * h.d * 5 + h.bonus + " XP") + "</b></section>").join("") || ""}</article></div>
  <article class="buttons">${btn("export", icon("Download") + " JSON sichern")}${btn("import", icon("Upload") + " Importieren")}<input hidden type="file" id="file" accept=".json"></article>`;
 }
+function request(name, args = {}) {
+  return fetch("https://teiykpctpnjmxkmwoklu.supabase.co/rest/v1/rpc/" + name, {
+    method: "POST",
+    headers: {
+      apikey: "sb_publishable_Sjsrp1OEO4y5mEAVxSU4Lg_2cYcz-q8",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ access_code: key, ...args }),
+    signal: AbortSignal.timeout(12000),
+  });
+}
+
+function world() {
+  return '<article class="world"><div class="atlas"><img alt="Nordmark" src="atlas.svg" width="800" height="500"><button hidden aria-label="Ereignis ansehen">✦</button></div><div role="status" tabindex="-1"><h2>Karte wird geladen …</h2><p></p></div></article>';
+}
+let loadingMap = false;
+async function refreshMap() {
+  const card = $(".world");
+  if (!card || document.hidden || loadingMap) return;
+  loadingMap = true;
+  const title = card.querySelector("h2"),
+    description = card.querySelector("p"),
+    pin = card.querySelector("button");
+  try {
+    const res = await request("rpg_world");
+    if (!res.ok) throw Error();
+    const [event] = await res.json();
+    const name = event?.title || "Keine aktiven Ereignisse";
+    if (title.textContent !== name) title.textContent = name;
+    const text = event?.description || "";
+    if (description.textContent !== text) description.textContent = text;
+    pin.hidden = !event;
+    if (event) {
+      pin.style.left = event.x + "%";
+      pin.style.top = event.y + "%";
+      pin.onclick = () => card.querySelector("[role=status]").focus();
+    }
+  } catch {
+    title.textContent = "Verbindung zur Karte unterbrochen";
+    description.textContent = "Die Karte wird automatisch neu geladen.";
+    pin.hidden = true;
+  } finally {
+    loadingMap = false;
+    if (!card.isConnected) refreshMap();
+  }
+}
+setInterval(refreshMap, 4000);
+document.addEventListener("visibilitychange", refreshMap);
+const tabs = [
+  ["Charakter", "UserRound", character],
+  ["Habits", "ListChecks", habits],
+  ["Verlauf", "History", history],
+  ["Karte", "Compass", world],
+];
 function render() {
   day = date(now());
   tot = summary(s, day);
-  let tabs = ["Charakter", "Habits", "Verlauf"];
   $("#bar").innerHTML =
     '<div class="brand">' +
     icon("Compass") +
-    " Nordmark</div><nav>" +
-    tabs
-      .map((t, i) =>
-        btn(
-          "nav:" + i,
-          icon(["UserRound", "ListChecks", "History"][i]) + t,
-          page === i ? "active" : "",
-        ),
-      )
-      .join("") +
-    '</nav><span class="online">' +
+    ' Nordmark</div><span class="online">' +
     icon("CloudCheck") +
     " Online</span>";
+  const nav = $("nav");
+  nav.hidden = false;
+  if (!nav.children.length)
+    nav.innerHTML = tabs
+      .map(([name, symbol], i) => btn("nav:" + i, icon(symbol) + name))
+      .join("");
+  Array.from(nav.children).forEach((el, i) => {
+    el.classList.toggle("active", i === page);
+    if (i === page) el.setAttribute("aria-current", "page");
+    else el.removeAttribute("aria-current");
+  });
   view.innerHTML =
     '<small class="date">' +
     pretty(day) +
     "</small><h1>" +
-    tabs[page] +
+    tabs[page][0] +
     "</h1>" +
-    [character, habits, history][page]();
+    tabs[page][2]();
+  refreshMap();
   tick();
 }
 function tick() {

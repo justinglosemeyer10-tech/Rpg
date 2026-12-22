@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+<defs>
+<pattern id="sea" width="54" height="28" patternUnits="userSpaceOnUse"><rect width="54" height="28" fill="#87bab5"/><path d="M5 8q6 4 12 0t12 0" fill="none" stroke="#abd3c9"/></pattern>
+<g id="tree" fill="#39705a" stroke="#244e40"><path d="M0 0v9M-9 2L0-21 9 2Z"/></g>
+<pattern id="forest" width="44" height="52" patternUnits="userSpaceOnUse"><use href="#tree" x="10" y="23"/><use href="#tree" x="32" y="42"/></pattern>
+<g id="peak" stroke="#715e48" stroke-width="2"><path fill="#aa9571" d="M-50 0L0-78 50 0"/><path fill="#fdf5db" d="M-24-41L0-78 25-39 6-49 0-40-7-51Z"/></g>
+<path id="land" d="M-5-5H665Q625 61 688 90T690 170Q652 172 625 240T548 295Q496 285 530 350T390 448Q378 416 326 427T259 503H-5Z"/>
+</defs>
+<rect width="800" height="500" fill="url(#sea)"/>
+<use href="#land" stroke="#c1dfce" stroke-width="24"/><use href="#land" fill="#e7d8ac" stroke="#927c55" stroke-width="3"/>
+<path d="M0 205Q163 88 290 261T88 500H0" fill="#a5b67e"/>
+<path d="M0 200Q147 95 259 255L244 365 83 500H0Z" fill="url(#forest)"/>
+<path d="M310 68Q229 164 368 219T412 315Q355 394 521 363" fill="none" stroke="#70aaa9" stroke-width="11"/>
+<g><use href="#peak" x="230" y="105"/><use href="#peak" x="315" y="91"/><use href="#peak" x="276" y="126"/><use href="#peak" x="374" y="119"/></g>
+<path d="M158 301Q254 345 319 265T558 146M319 265Q331 376 475 384" fill="none" stroke="#926b46" stroke-width="4" stroke-dasharray="6 8"/>
+<g font-family="Georgia" font-size="26" text-anchor="middle" fill="#25423a" stroke="#eadfb8" stroke-width="6" paint-order="stroke"><text x="284" y="161">Hochgrat</text><text x="132" y="306">Tannwald</text><text x="518" y="203">Ostmark</text><text x="602" y="422" stroke="#9bc9c1" font-style="italic">Nebelbucht</text></g>
+<g transform="translate(720 306)" fill="#255853"><circle r="37" fill="none" stroke="#255853"/><path d="M0-51L8-8 39 0 8 8 0 43-8 8-39 0-8-8Z"/><text y="-57" text-anchor="middle">N</text></g>
+</svg>

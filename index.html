@@ -2,7 +2,7 @@
 <html lang="de">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width, initial-scale=1"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
   <meta name="referrer" content="no-referrer" /><meta
     name="theme-color"
@@ -13,15 +13,16 @@
     content="default-src 'self'; connect-src https://teiykpctpnjmxkmwoklu.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
   />
   <title>Nordmark · Habit Tracker</title>
-  <link rel="stylesheet" href="tracker.css" />
+  <link rel="stylesheet" href="tracker.css?v=2" />
   <body>
     <header><div id="bar"></div></header>
     <main>
       <p id="status" role="status">Verbinde …</p>
       <div id="view"></div>
     </main>
+    <nav aria-label="Hauptmenü" hidden></nav>
     <dialog></dialog>
     <div role="status" id="toast" hidden></div>
-    <script type="module" src="tracker.js"></script>
+    <script type="module" src="tracker.js?v=2"></script>
   </body>
 </html>
