@@ -86,9 +86,10 @@ function message(text) {
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => ($("#toast").hidden = true), 3600);
 }
-let packages = [];
+let packages = [],
+  quests = [];
 async function rpc(replacement = null, redemption = {}) {
-  const res = await request("rpg_inventory", {
+  const res = await request("rpg_journal", {
     known: rev,
     replacement,
     ...redemption,
@@ -106,6 +107,7 @@ async function rpc(replacement = null, redemption = {}) {
   if (result.state) {
     s = result.state;
     packages = result.packages;
+    quests = result.quests;
     rev = result.rev;
   }
   return !!result.state;
@@ -443,6 +445,37 @@ function request(name, args = {}) {
   });
 }
 
+function comparisonTable(pair) {
+  const row = (name, a, b) =>
+    `<tr><td class="${a > b ? "ahead" : ""}">${academyFormat(a)}</td><th>${name}</th><td class="${b > a ? "ahead" : ""}">${academyFormat(b)}</td></tr>`;
+  return `<table class="versus"><tbody>${stats
+    .slice(0, 6)
+    .map((name, i) => row(name, pair[0].values[i], pair[1].values[i]))
+    .join(
+      "",
+    )}${row("Gesamt", ...pair.map((p) => p.sum))}${row("Mana", ...pair.map((p) => p.mana))}</tbody></table>`;
+}
+function questCard(q) {
+  const fight = q.art === "kampf";
+  const body = fight
+    ? `<div class="fighters"><strong>Du</strong><small>VS</small><strong>${esc(q.gegner)}</strong></div>
+ ${comparisonTable([
+   { values: tot.values, sum: total(tot.values), mana: tot.values[6] },
+   { values: q.werte, sum: total(q.werte), mana: q.werte[6] },
+ ])}`
+    : `<dl><dt>Ziel</dt><dd>${esc(q.ziel)}</dd><dt>Erfüllungsbedingung</dt><dd>${esc(q.bedingung)}</dd></dl>`;
+  return `<article class="quest">
+ <div class="line"><small>${fight ? "Kampf" : "Sammeln"} · Gildenrang ${esc(q.rang)}</small><b>${esc(q.status)}</b></div>
+ <h2>${esc(q.name)}</h2><small>Gefahr · ${esc(q.gefahr)}</small>
+ <p>${esc(q.beschreibung)}</p>${body}
+ <footer><small>Belohnung</small>${esc(q.belohnung)}${q.punkte ? ` · ${q.punkte} ${q.punkte === 1 ? "Statpunkt" : "Statpunkte"}` : ""}</footer></article>`;
+}
+function journal() {
+  const active = quests.filter((q) => q.status === "aktiv"),
+    past = quests.filter((q) => q.status !== "aktiv");
+  return `<section class="journal">${active.map(questCard).join("") || "<article><h2>Keine aktiven Quests</h2><p>Hier erscheinen Aufträge, die du beim Dungeon Master annimmst.</p></article>"}
+ ${past.length ? `<details><summary>Archiv (${past.length})</summary>${past.map(questCard).join("")}</details>` : ""}</section>`;
+}
 function cup() {
   const { playerClass = 1, winners = [] } = s;
   const { ids, matches } = schedule(playerClass);
@@ -474,16 +507,9 @@ function cup() {
   let stage;
   if (current) {
     const pair = current.pair.map(get);
-    const row = (name, a, b) =>
-      `<tr><td class="${a > b ? "ahead" : ""}">${academyFormat(a)}</td><th>${name}</th><td class="${b > a ? "ahead" : ""}">${academyFormat(b)}</td></tr>`;
     stage = `<div class="line"><h2>Runde ${current.round}</h2><small>Kampf ${n + 1} von ${matches.length}</small></div>
  <div class="fighters">${pair.map((p) => `<div>${p.id ? `<img alt="" src="${p.portrait}">` : "<i>" + icon("UserRound") + "</i>"}<strong>${p.name}</strong><small>Level ${p.level}</small></div>`).join("<small>VS</small>")}</div>
- <table class="versus"><tbody>${stats
-   .slice(0, 6)
-   .map((name, i) => row(name, pair[0].values[i], pair[1].values[i]))
-   .join(
-     "",
-   )}${row("Gesamt", ...pair.map((p) => p.sum))}${row("Mana", ...pair.map((p) => p.mana))}</tbody></table>
+ ${comparisonTable(pair)}
  <h3>Wer gewinnt?</h3><div class="pick">${pair.map((p) => btn("win:" + p.id + ":" + n, p.id ? p.name : "Ich", "primary")).join("")}</div>`;
   } else
     stage = `<small>Turnier beendet · ${n} Kämpfe</small><h2>${leaders.length === 1 ? "Turniersieg" : "Geteilter Sieg"}</h2><p>${leaders.join(" · ")} (${scores[0].wins} Siege)</p>${btn("restart", "Neues Turnier", "primary")}`;
@@ -586,6 +612,7 @@ const tabs = [
   ["Akademie", "GraduationCap", rankings],
   ["Verlauf", "History", history],
   ["Karte", "Compass", mapView],
+  ["Quests", "Sword", journal],
 ];
 function render() {
   day = date(now());

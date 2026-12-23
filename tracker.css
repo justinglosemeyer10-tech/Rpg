@@ -1049,9 +1049,19 @@ dialog.comparison {
   overflow-wrap: anywhere;
   text-align: center;
 }
-.world-event.chosen span { outline: 2px solid #ffe4a8; }
-.eventdescription { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }
-.eventstatus { color: #77718d; font-size: 13px; margin: 0 0 10px; }
+.world-event.chosen span {
+  outline: 2px solid #ffe4a8;
+}
+.eventdescription {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 8px 0 0;
+}
+.eventstatus {
+  color: #77718d;
+  font-size: 13px;
+  margin: 0 0 10px;
+}
 #refresh {
   float: right;
   margin-top: 3px;
@@ -1101,4 +1111,55 @@ dialog textarea {
   border: 0;
   border-radius: 12px;
   margin-top: 5px;
+}
+.journal {
+  max-width: 620px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.quest .line b {
+  font-size: 13px;
+  color: var(--purple);
+  text-transform: capitalize;
+}
+.quest h2 {
+  margin: 12px 0 4px;
+}
+.quest p,
+.quest dd {
+  white-space: pre-wrap;
+}
+.quest dt,
+.quest footer small {
+  display: block;
+  font-size: 13px;
+  color: var(--purple);
+  margin-bottom: 4px;
+}
+.quest dd {
+  margin: 0 0 12px;
+}
+.quest footer {
+  background: #f5f5fa;
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 14px;
+}
+.quest .versus td {
+  overflow-wrap: anywhere;
+}
+.journal details article {
+  margin: 14px 0 0;
+}
+@media (max-width: 420px) {
+  nav {
+    gap: 1px;
+  }
+  nav button {
+    font-size: clamp(9px, 2.7vw, 11px);
+  }
+  .journal details,
+  .quest {
+    padding: 12px;
+  }
 }
