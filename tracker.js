@@ -16,7 +16,7 @@ import {
   summary,
   validate,
   settle,
-} from "./model.js?v=9";
+} from "./model.js?v=12";
 const $ = (q) => document.querySelector(q),
   dialog = $("dialog"),
   view = $("#view");
@@ -289,7 +289,7 @@ function ruleCard() {
   const events = s.rule.events,
     last = events.at(-1);
   return `<article><div class="line"><h2>${esc(s.rule.name)}</h2><small>Dauerhaft · Limit 0</small></div>
- <p>Jeder bestätigte Eintrag zieht sofort 10 % von jedem der sechs aktuellen Grundwerte ab. Kein Wochenreset.</p>
+ <p>Jeder bestätigte Eintrag zieht sofort 10 % von jedem der sechs aktuellen Grundwerte ab. Der verbleibende Wert wird auf ganze Punkte gerundet (ab 0,5 aufwärts). Kein Wochenreset.</p>
  <div class="line rule"><small>${events.length} Einträge</small>${btn("loss", "Eintragen", "red")}</div>
  ${last ? btn("undoLoss", icon("Undo2") + " Letzten Eintrag korrigieren", "full") : ""}</article>`;
 }

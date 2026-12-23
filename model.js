@@ -95,6 +95,7 @@ export function summary(s, today) {
     day.penalties = (day.penalties || 0) + 1;
     values = values.map((v, i) => Math.max(0, round(v - entry.loss[i])));
   }
+  values = values.map(Math.round);
   values.push(Math.max(1, Math.floor((values[2] + values[3]) / 4)), ap);
   return { values, xp, ap, level: Math.floor(xp / 1000) + 1, days, streaks };
 }
@@ -112,7 +113,7 @@ const round = (v) => Math.round(v * 1e8) / 1e8;
 export function applyLoss(s, d) {
   const loss = summary(s, d)
     .values.slice(0, 6)
-    .map((v) => round(v / 10));
+    .map((v) => v - Math.round((v * 9) / 10));
   s.rule.events.push({ date: d, loss });
   s.start ??= d;
 }
