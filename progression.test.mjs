@@ -1,49 +1,36 @@
-import { schoolAt, valuesAt, total } from "./progression.js";
+import { schoolAt, total } from "./progression.js";
 import assert from "node:assert/strict";
-const initial = schoolAt("2026-12-22", "2026-12-22");
-assert.equal(initial.length, 15);
-for (const person of initial) {
-  for (let d = 0; d < 365; d++) {
-    const a = valuesAt(person.id, d),
-      b = valuesAt(person.id, d + 1);
-    assert(a.every((v, i) => v <= b[i]));
-    if (!(d % 7))
-      assert.deepEqual(
-        a,
-        person.values.map((n, i) => n + (d / 7) * person.growth[i]),
-      );
+const start = "2026-12-22";
+const at = (n) =>
+  schoolAt(
+    start,
+    new Date(Date.parse(start) + n * 86400000).toISOString().slice(0, 10),
+  );
+const history = [at(0)];
+assert.equal(history[0].length, 15);
+assert.equal(schoolAt("2026-12-08", start)[0].sum, 373);
+assert(history[0].every((c) => c.todayGain === 0));
+for (let d = 1; d <= 90; d++) {
+  const day = at(d);
+  for (const [i, c] of day.entries()) {
+    const min = { "Klasse 1": 5, "Klasse 2": 8, "Klasse 3": 13, Lehrer: 15 }[
+      c.class
+    ];
+    assert(c.todayGain >= min && c.todayGain <= min + 20);
+    assert.equal(total(c.growth), c.todayGain);
+    assert.equal(c.gained, c.sum - history[Math.max(0, d - 7)][i].sum);
+    assert(
+      c.values.every(
+        (v, j) => Number.isInteger(v) && v >= history[d - 1][i].values[j],
+      ),
+    );
   }
+  history.push(day);
 }
-let caught = [];
-for (let d = 1; d <= 182; d++) {
-  const k = total(valuesAt(12, d)),
-    p = 13 + Math.floor((d * 180) / 7);
-  if (p >= k) caught.push(d);
-}
-console.log(
-  "First catch-up / last day behind",
-  caught[0],
-  Math.max(
-    ...Array.from({ length: 182 }, (_, i) => i + 1).filter(
-      (d) => !caught.includes(d),
-    ),
-  ),
+assert.deepEqual(at(90), history[90]);
+assert(new Set(history.map((day) => day[0].gained)).size > 15);
+assert(
+  new Set(
+    history.map((day) => day.slice(0, 5).sort((a, b) => b.sum - a.sum)[0].id),
+  ).size > 1,
 );
-assert.equal(total(valuesAt(12, 168)), 4331);
-assert.equal(total(valuesAt(12, 161)), 4162);
-assert.equal(initial.filter((c) => c.class === "Lehrer").length, 3);
-
-// Compare equal daily effort from a 13-point player against each training plan.
-function firstDay(id, rate) {
-  for (let d = 0; d <= 850; d++) {
-    if (13 + Math.floor((d * rate) / 7) >= total(valuesAt(id, d))) return d;
-  }
-  return Infinity;
-}
-assert.equal(firstDay(1, 180), 14);
-assert.equal(total(valuesAt(1, 14)), 373);
-assert.equal(firstDay(1, 220), 10);
-assert.equal(firstDay(12, 180), 166);
-assert.equal(firstDay(12, 200), 58);
-assert.equal(firstDay(15, 180), Infinity);
-assert.equal(firstDay(15, 220), 418);

@@ -1,5 +1,5 @@
 import { schedule } from "./tournament.js";
-import { schoolAt, total } from "./progression.js?v=8";
+import { schoolAt, total } from "./progression.js?v=13";
 import { mapView, mountMap } from "./map.js?v=10";
 import icons from "./icons.js";
 import {
@@ -438,7 +438,7 @@ function rankings() {
           '<span class="rankname">' +
           c.name +
           "<small>" +
-          (c.id ? c.class + " · +" + c.rate + "/Woche" : "Level " + tot.level) +
+          (c.id ? c.class + " · +" + c.todayGain + " heute" : "Level " + tot.level) +
           '</small></span><span class="ranktotal">' +
           academyFormat(c.sum) +
           right +
@@ -462,7 +462,7 @@ function rankings() {
          .map((n) => btn("setClass:" + n, "Klasse " + n))
          .join("")}</div></details>`
  }
- <details><summary>Wie wird trainiert?</summary><p>Die Rangliste zählt die sechs Grundwerte. Jeder trainiert seit deinem Starttag in seinem eigenen Tempo, auch wenn du pausierst. Die Tagesverteilung wechselt. Nach sieben Tagen ist der feste Wochenzuwachs erreicht. Du sammelst Punkte durch deine Habits.</p><p>Die Level der Akademie entsprechen je 200 Statpunkten über dem Startwert 6 einer Stufe. Dein Level folgt weiterhin deinen XP.</p></details>`;
+ <details><summary>Wie wird trainiert?</summary><p>Die Rangliste zählt die sechs Grundwerte. Ab dem zweiten Spieltag wird der Zuwachs täglich für jede Person ausgelost, auch wenn du pausierst. Innerhalb einer Klasse haben alle dieselben Chancen. Talente bestimmen, welche Werte häufiger steigen. Du sammelst Punkte durch deine Habits.</p><p>Die Level der Akademie entsprechen je 200 Statpunkten über dem Startwert 6 einer Stufe. Dein Level folgt weiterhin deinen XP.</p></details>`;
 }
 function profile(id) {
   const c = school().find((c) => c.id === id);
@@ -471,17 +471,17 @@ function profile(id) {
   dialog.classList.add("comparison");
   dialog.innerHTML = `<div class="row"><img alt="" src="${c.portrait}"><div class="grow"><small>${c.class} · Level ${c.level}</small><h2>${c.name}</h2><small>${c.sum} Punkte · ${c.mana} Mana</small></div>${btn("close", icon("X"), "square", "Schließen")}</div>
  <p>${esc(c.statPreferences.notes)}</p>
- <div class="duel"><div><small>Letzte 7 Tage</small><b>+${c.gained}</b></div><div><small>Pro Woche</small><b>+${c.rate}</b></div><div><small>${gap === 0 ? "Gleichauf" : gap > 0 ? "Vor dir" : "Hinter dir"}</small><b>${academyFormat(Math.abs(gap))}</b></div></div>
+ <div class="duel"><div><small>Letzte 7 Tage</small><b>+${c.gained}</b></div><div><small>Heute</small><b>+${c.todayGain}</b></div><div><small>${gap === 0 ? "Gleichauf" : gap > 0 ? "Vor dir" : "Hinter dir"}</small><b>${academyFormat(Math.abs(gap))}</b></div></div>
  <div class="legend"><span>Du</span><span>${c.name}</span></div>
  ${radar(c.values)}
- <table><thead><tr><th>Attribut</th><th>Du</th><th>${c.name}</th><th>Plan/Wo.</th></tr></thead><tbody>${stats
+ <table><thead><tr><th>Attribut</th><th>Du</th><th>${c.name}</th><th>Heute</th></tr></thead><tbody>${stats
    .slice(0, 6)
    .map(
      (name, i) =>
        `<tr><td>${name}</td><td>${academyFormat(tot.values[i])}</td><td>${c.values[i]}</td><td>+${c.growth[i]}</td></tr>`,
    )
    .join("")}</tbody></table>
- <small>Geplanter Zuwachs je Trainingswoche für ${c.name}.</small>`;
+ <small>Heutiger Zuwachs für ${c.name}.</small>`;
   dialog.onclose = () => {
     dialog.classList.remove("comparison");
     dialog.onclose = null;

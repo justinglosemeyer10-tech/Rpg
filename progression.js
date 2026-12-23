@@ -1,7 +1,7 @@
 import { roster } from "./academy.js";
 
 // Leben, Stärke, Magie, Intelligenz, Geschwindigkeit, Ausdauer.
-// Each row holds starting values followed by a fixed seven-day training plan.
+// Each row holds starting values followed by a legacy weekly gains, now used as talent weights.
 const plans = {
   1: [
     [19, 28, 36, 21, 38, 19],
@@ -69,8 +69,8 @@ export const total = (values) =>
 export const elapsed = (start, today) =>
   start ? Math.max(0, (Date.parse(today) - Date.parse(start)) / 86400000) : 0;
 
-// Derive any date directly from the saved start day. No replay or device-local randomness.
-export function valuesAt(id, days) {
+// Preserve all training before the daily rolls were introduced.
+function legacyValues(id, days) {
   const [base, growth] = plans[id];
   const weeks = Math.floor(days / 7),
     part = days % 7;
@@ -97,22 +97,53 @@ export function valuesAt(id, days) {
   }
   return result;
 }
+const firstRoll = "2026-12-23";
+const minimum = { "Klasse 1": 5, "Klasse 2": 8, "Klasse 3": 13, Lehrer: 15 };
+
+// One reproducible random stream per character and calendar date (Mulberry32).
+function training(values, id, group, day) {
+  let seed = day * 256 + id;
+  function roll(limit) {
+    let n = (seed += 0x6d2b79f5);
+    n = Math.imul(n ^ (n >>> 15), n | 1);
+    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+    return Math.floor((((n ^ (n >>> 14)) >>> 0) / 4294967296) * limit);
+  }
+  const weights = plans[id][1],
+    weight = total(weights);
+  const points = minimum[group] + roll(21);
+  for (let p = 0; p < points; p++) {
+    let ticket = roll(weight);
+    const index = weights.findIndex((w) => (ticket -= w) < 0);
+    values[index]++;
+  }
+}
+
 export function schoolAt(start, today) {
   const days = elapsed(start, today);
+  const rolls = Math.min(days, elapsed(firstRoll, today) + 1);
+  const legacy = today < firstRoll ? days : days - rolls;
+  const epoch = Date.parse(start) / 86400000;
   return roster.characters.map((c) => {
-    const values = valuesAt(c.id, days),
-      sum = total(values),
-      base = total(plans[c.id][0]);
+    const values = legacyValues(c.id, legacy);
+    let yesterday = legacyValues(c.id, Math.max(0, legacy - 1));
+    let previous = total(legacyValues(c.id, Math.max(0, days - 7)));
+    for (let d = legacy + 1; d <= days; d++) {
+      if (d === days) yesterday = values.slice();
+      if (d === days - 6) previous = total(values);
+      training(values, c.id, c.class, epoch + d);
+    }
+    const sum = total(values);
     return {
       ...c,
       values,
       sum,
       level: 1 + Math.floor((sum - 6) / 200),
       mana: Math.max(1, Math.floor((values[2] + values[3]) / 4)),
-      growth: plans[c.id][1],
-      rate: total(plans[c.id][1]),
-      gained: sum - total(valuesAt(c.id, Math.max(0, days - 7))),
-      base,
+      growth: values.map((v, i) => v - yesterday[i]),
+      todayGain: sum - total(yesterday),
+      gained: sum - previous,
+      base: total(plans[c.id][0]),
     };
   });
 }
