@@ -16,7 +16,7 @@ import {
   summary,
   validate,
   settle,
-} from "./model.js?v=14";
+} from "./model.js?v=15";
 const $ = (q) => document.querySelector(q),
   dialog = $("dialog"),
   view = $("#view");
@@ -208,6 +208,51 @@ function radar(other = []) {
 const progress = (n, t) =>
   `<div class="track"><div style="width:${Math.min(100, (n * 100) / t)}%"></div></div>`;
 const remaining = (pack) => pack.points - total(pack.spent);
+function abilities() {
+  const list = s.abilities ?? [];
+  const rows = list
+    .map(
+      (a, i) =>
+        `<details class="ability"><summary><small>${esc(a.type)}</small>${esc(a.name)}</summary><p>${esc(a.description)}</p>${btn("ability:" + i, "Bearbeiten")}</details>`,
+    )
+    .join("");
+  return `<article><div class="line"><h2>Fähigkeiten</h2>${btn("ability:new", "+ Neu", "primary", "Fähigkeit hinzufügen")}</div>${rows || "<small>Noch keine Fähigkeiten eingetragen.</small>"}</article>`;
+}
+function editAbility(id) {
+  const a = id === "new" ? null : s.abilities[+id];
+  dialog.oninput = null;
+  modal(
+    a ? "Fähigkeit bearbeiten" : "Neue Fähigkeit",
+    `<label>Name<input name="name" maxlength="80" required value="${esc(a?.name ?? "")}"></label>
+ <label>Art<select name="type"><option>Aktiv</option><option ${a?.type === "Passiv" ? "selected" : ""}>Passiv</option></select></label>
+ <label>Beschreibung<textarea rows="5" name="description" placeholder="Was kann die Fähigkeit?" required maxlength="4000">${esc(a?.description ?? "")}</textarea></label>`,
+    (f, submitter) => {
+      const remove = submitter?.value === "remove";
+      if (remove && !confirm("Fähigkeit wirklich löschen?")) return;
+      const entry = {
+        name: f.name.trim(),
+        type: f.type,
+        description: f.description.trim(),
+      };
+      if (!remove && (!entry.name || !entry.description))
+        return message("Bitte Name und Beschreibung ausfüllen.");
+      dialog.close();
+      sync(
+        (x) => {
+          const list = (x.abilities ??= []);
+          if (remove) list.splice(+id, 1);
+          else if (a) list[+id] = entry;
+          else list.push(entry);
+        },
+        remove ? "Fähigkeit gelöscht" : "Fähigkeit gespeichert",
+      );
+    },
+    a
+      ? '<button class="red" value="remove" formnovalidate>Löschen</button>'
+      : "",
+  );
+  if (a) dialog.querySelector(".red").before(dialog.querySelector(".primary"));
+}
 function inventory() {
   const rows = packages
     .map((pack, i) => {
@@ -248,6 +293,7 @@ function character() {
  <div class="grid"><article><div class="line"><h2>Profil</h2><small>Skala bis ${display(scale())}</small></div>${radar()}</article>
  <article><h2>Werte</h2><table><thead><tr><th>Attribut</th><th>Aktuell</th></tr></thead><tbody>${stats.map((name, i) => `<tr><td><span style="color:${colors[i]}">${icon(labels[i])}</span>${name}</td><td>${display(tot.values[i])}</td></tr>`).join("")}</tbody></table></article></div>
  ${inventory()}
+ ${abilities()}
  <article class="line"><div><h2>Heute</h2><small>${tot.days[day]?.xp || 0} XP verdient</small></div>${btn("nav:1", "Zu den Habits " + icon("ChevronRight"), "primary")}</article>
  <details><summary>Wie entstehen meine Werte?</summary><p>Jede Schwierigkeitsstufe bringt 5 XP, 1 Statpunkt und 1 AP. Alle 1.000 XP steigst du ein Level auf. Mana ist die abgerundete Summe von Magie und Intelligenz geteilt durch vier, mindestens 1. Die sechs Achsen teilen sich eine Skala. Tempo steht für Geschwindigkeit.</p></details>`;
 }
@@ -603,7 +649,7 @@ function modal(title, html, fn, extra = "") {
       dialog.close();
       return;
     }
-    fn(Object.fromEntries(new FormData(e.target)));
+    fn(Object.fromEntries(new FormData(e.target)), e.submitter);
   };
 }
 function edit(h) {
@@ -743,6 +789,7 @@ document.onclick = (e) => {
   if (!s) return;
   const [action, id, arg] = a.split(":"),
     h = s.habits.find((h) => h.id === id);
+  if (action === "ability") return editAbility(id);
   if (action === "redeem") return redeem(packages[+id]);
   if (action === "profile") return profile(+id);
   if (action === "setClass") {

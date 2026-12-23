@@ -160,6 +160,19 @@ export function validate(s, today) {
   if (
     s.version !== 1 ||
     !validTournament(s) ||
+    (s.abilities !== undefined &&
+      (!Array.isArray(s.abilities) ||
+        !s.abilities.every(
+          (a) =>
+            a &&
+            ["Aktiv", "Passiv"].includes(a.type) &&
+            typeof a.name === "string" &&
+            a.name.trim() &&
+            a.name.length <= 80 &&
+            typeof a.description === "string" &&
+            a.description.trim() &&
+            a.description.length <= 4000,
+        ))) ||
     !Array.isArray(s.habits) ||
     !s.habits.every(habit) ||
     new Set(s.habits.map((h) => h.id)).size !== s.habits.length ||

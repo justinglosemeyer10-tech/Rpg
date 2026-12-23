@@ -101,3 +101,11 @@ assert.deepEqual(boosted.values, [5, 5, 5, 5, 6, 7, 2, 5]);
 assert.equal(boosted.xp, original.xp);
 assert.equal(boosted.ap, original.ap);
 assert.deepEqual(summary(test, shift(d, 8)), original);
+
+const withAbility = {
+  ...test,
+  abilities: [{ name: "Licht", type: "Aktiv", description: "+5 Magie" }],
+};
+assert(validate(withAbility, shift(d, 8)));
+assert.deepEqual(summary(withAbility, shift(d, 8)), original);
+assert(!validate({ ...test, abilities: [{}] }, shift(d, 8)));

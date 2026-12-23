@@ -1075,3 +1075,30 @@ dialog.comparison {
 .reward button {
   flex-shrink: 0;
 }
+.ability {
+  margin: 12px 0 0;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+}
+.ability summary small {
+  color: var(--purple);
+  margin-right: 10px;
+}
+.ability p {
+  white-space: pre-wrap;
+}
+dialog textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 450;
+  color: inherit;
+  padding: 12px;
+  background: #f5f5fa;
+  border: 0;
+  border-radius: 12px;
+  margin-top: 5px;
+}
