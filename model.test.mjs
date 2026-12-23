@@ -54,10 +54,7 @@ assert.deepEqual(summary(test, d).values, [1, 1, 1, 1, 1, 1, 1, 0]);
 applyLoss(test, d);
 assert.equal(summary(test, d).values[0], 1);
 record(test, daily, shift(d, 8), 1);
-assert.deepEqual(
-  summary(test, shift(d, 8)).values,
-  [4, 3, 1, 1, 1, 1, 1, 5],
-);
+assert.deepEqual(summary(test, shift(d, 8)).values, [4, 3, 1, 1, 1, 1, 1, 5]);
 assert.equal(summary(test, shift(d, 8)).xp, 25);
 assert(validate(test, shift(d, 8)));
 test.rule.events.pop();
@@ -82,7 +79,11 @@ for (const [i, n, xp, p] of [
 }
 assert.equal(amount(sessions, capped, shift(d, 7)), 1);
 
-const rounding = { days: {}, habits: [daily], rule: { name: "Test", events: [] } };
+const rounding = {
+  days: {},
+  habits: [daily],
+  rule: { name: "Test", events: [] },
+};
 for (let i = 0; i < 7; i++) record(rounding, daily, shift(d, i), 1);
 const today = shift(d, 6);
 assert.deepEqual(summary(rounding, today).values.slice(0, 2), [22, 15]);
@@ -92,3 +93,11 @@ applyLoss(rounding, today);
 assert.deepEqual(summary(rounding, today).values.slice(0, 2), [18, 13]);
 rounding.rule.events = [{ date: today, loss: [9.9, 2.4, 0, 0, 0, 0] }];
 assert.deepEqual(summary(rounding, today).values.slice(0, 2), [12, 13]);
+
+const rewards = [{ spent: [1, 2, 3, 4, 5, 6] }, { spent: [0, 0, 1, 0, 0, 0] }];
+const original = summary(test, shift(d, 8));
+const boosted = summary(test, shift(d, 8), rewards);
+assert.deepEqual(boosted.values, [5, 5, 5, 5, 6, 7, 2, 5]);
+assert.equal(boosted.xp, original.xp);
+assert.equal(boosted.ap, original.ap);
+assert.deepEqual(summary(test, shift(d, 8)), original);

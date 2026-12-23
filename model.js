@@ -46,7 +46,7 @@ export function record(s, h, d, n) {
   if (!n && h.type !== "limit") delete day[h.id];
   else day[h.id] = { ...h, n };
 }
-export function summary(s, today) {
+export function summary(s, today, packages = []) {
   let values = Array(6).fill(1),
     xp = 0,
     ap = 0,
@@ -96,6 +96,9 @@ export function summary(s, today) {
     values = values.map((v, i) => Math.max(0, round(v - entry.loss[i])));
   }
   values = values.map(Math.round);
+  for (const pack of packages) {
+    values = values.map((v, i) => v + pack.spent[i]);
+  }
   values.push(Math.max(1, Math.floor((values[2] + values[3]) / 4)), ap);
   return { values, xp, ap, level: Math.floor(xp / 1000) + 1, days, streaks };
 }
@@ -110,8 +113,8 @@ export function settle(s, now) {
   return false;
 }
 const round = (v) => Math.round(v * 1e8) / 1e8;
-export function applyLoss(s, d) {
-  const loss = summary(s, d)
+export function applyLoss(s, d, packages = []) {
+  const loss = summary(s, d, packages)
     .values.slice(0, 6)
     .map((v) => v - Math.round((v * 9) / 10));
   s.rule.events.push({ date: d, loss });

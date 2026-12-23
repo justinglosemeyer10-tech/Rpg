@@ -16,7 +16,7 @@ import {
   summary,
   validate,
   settle,
-} from "./model.js?v=12";
+} from "./model.js?v=14";
 const $ = (q) => document.querySelector(q),
   dialog = $("dialog"),
   view = $("#view");
@@ -86,8 +86,13 @@ function message(text) {
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => ($("#toast").hidden = true), 3600);
 }
-async function rpc(replacement = null) {
-  const res = await request("rpg_tracker", { known: rev, replacement });
+let packages = [];
+async function rpc(replacement = null, redemption = {}) {
+  const res = await request("rpg_inventory", {
+    known: rev,
+    replacement,
+    ...redemption,
+  });
   const result = await res.json();
   if (!res.ok)
     throw Error(
@@ -100,20 +105,21 @@ async function rpc(replacement = null) {
   offset = Date.parse(result.stamp) - Date.now();
   if (result.state) {
     s = result.state;
+    packages = result.packages;
     rev = result.rev;
   }
   return !!result.state;
 }
-async function sync(change, notice) {
+async function sync(change, notice, redemption) {
   if (busy || !key) return;
   busy = true;
-  $("#refresh").disabled = !!change;
+  $("#refresh").disabled = !!(change || redemption);
   const before = tot;
   try {
     let changed = false;
-    if (!change) changed = await rpc();
+    if (!change) changed = await rpc(null, redemption);
     const next = structuredClone(s);
-    const ended = settle(next, now());
+    const ended = !redemption && settle(next, now());
     if (change) change(next);
     if (change || ended) {
       if (!validate(next, date(now()))) throw Error("Eingaben prüfen");
@@ -122,7 +128,7 @@ async function sync(change, notice) {
     if ($("#status").textContent) changed = true;
     $("#status").textContent = "";
     if (changed || day !== date(now()) || !tot) render();
-    if (before && (change || ended)) {
+    if (before && (change || ended || redemption)) {
       let gain = tot.xp - before.xp;
       message(
         (before.level < tot.level
@@ -137,10 +143,10 @@ async function sync(change, notice) {
       document.querySelector(".online").textContent = "Prüfen";
     const conflict = e.message === "Konflikt";
     $("#status").textContent = conflict
-      ? "Anderes Gerät war schneller. Bitte wiederholen."
+      ? "Spielstand geändert. Bitte vor dem Wiederholen prüfen."
       : e.message === "Link ungültig"
         ? "Dieser Link ist ungültig."
-        : (change ? "Speicherung unbestätigt. " : "") +
+        : (change || redemption ? "Speicherung unbestätigt. " : "") +
           "Verbindung prüfen. Automatischer Neuversuch zum Laden.";
     message($("#status").textContent);
     if (conflict) {
@@ -201,10 +207,47 @@ function radar(other = []) {
 }
 const progress = (n, t) =>
   `<div class="track"><div style="width:${Math.min(100, (n * 100) / t)}%"></div></div>`;
+const remaining = (pack) => pack.points - total(pack.spent);
+function inventory() {
+  const rows = packages
+    .map((pack, i) => {
+      const left = remaining(pack);
+      if (!left) return "";
+      return `<div class="line reward"><div><strong>${esc(pack.name)}</strong><small>Quest · ${esc(pack.quest)}</small><small>${left} von ${pack.points} Punkten verfügbar</small></div>${btn("redeem:" + i, "Einsetzen", "primary")}</div>`;
+    })
+    .join("");
+  return `<article><h2>Inventar</h2>${rows || "<small>Keine offenen Stat-Pakete.</small>"}</article>`;
+}
+function redeem(pack) {
+  const left = remaining(pack);
+  dialog.oninput = null;
+  modal(
+    "Statpunkte einsetzen",
+    `<p>${esc(pack.name)} · ${left} verfügbar</p>
+ <label>Attribut<select required name="stat"><option value="">Bitte wählen</option>${stats
+   .slice(0, 6)
+   .map(
+     (name, i) =>
+       `<option value="${i + 1}">${name} (${tot.values[i]})</option>`,
+   )
+   .join("")}</select></label>
+ <label>Punkte<input name="amount" type="number" inputmode="numeric" min="1" max="${left}" step="1" value="1" required></label>
+ <p>Die Auswahl ist endgültig. Übrige Punkte kannst du später verteilen.</p>`,
+    (f) => {
+      dialog.close();
+      sync(null, `+${f.amount} ${stats[+f.stat - 1]}`, {
+        quest_id: pack.quest,
+        stat: +f.stat,
+        amount: +f.amount,
+      });
+    },
+  );
+}
 function character() {
   return `<div class="hero"><div class="crest">${icon("Compass")}</div><div class="grow"><div class="line"><h2>Level ${tot.level}</h2><strong>${tot.xp % 1000} / 1.000 XP</strong></div>${progress(tot.xp % 1000, 1000)}<div class="line"><span>${tot.xp} XP insgesamt</span><span>${tot.ap} AP</span></div></div></div>
  <div class="grid"><article><div class="line"><h2>Profil</h2><small>Skala bis ${display(scale())}</small></div>${radar()}</article>
  <article><h2>Werte</h2><table><thead><tr><th>Attribut</th><th>Aktuell</th></tr></thead><tbody>${stats.map((name, i) => `<tr><td><span style="color:${colors[i]}">${icon(labels[i])}</span>${name}</td><td>${display(tot.values[i])}</td></tr>`).join("")}</tbody></table></article></div>
+ ${inventory()}
  <article class="line"><div><h2>Heute</h2><small>${tot.days[day]?.xp || 0} XP verdient</small></div>${btn("nav:1", "Zu den Habits " + icon("ChevronRight"), "primary")}</article>
  <details><summary>Wie entstehen meine Werte?</summary><p>Jede Schwierigkeitsstufe bringt 5 XP, 1 Statpunkt und 1 AP. Alle 1.000 XP steigst du ein Level auf. Mana ist die abgerundete Summe von Magie und Intelligenz geteilt durch vier, mindestens 1. Die sechs Achsen teilen sich eine Skala. Tempo steht für Geschwindigkeit.</p></details>`;
 }
@@ -438,7 +481,9 @@ function rankings() {
           '<span class="rankname">' +
           c.name +
           "<small>" +
-          (c.id ? c.class + " · +" + c.todayGain + " heute" : "Level " + tot.level) +
+          (c.id
+            ? c.class + " · +" + c.todayGain + " heute"
+            : "Level " + tot.level) +
           '</small></span><span class="ranktotal">' +
           academyFormat(c.sum) +
           right +
@@ -498,7 +543,7 @@ const tabs = [
 ];
 function render() {
   day = date(now());
-  tot = summary(s, day);
+  tot = summary(s, day, packages);
   const nav = $("nav");
   nav.hidden = false;
   if (!nav.children.length)
@@ -698,6 +743,7 @@ document.onclick = (e) => {
   if (!s) return;
   const [action, id, arg] = a.split(":"),
     h = s.habits.find((h) => h.id === id);
+  if (action === "redeem") return redeem(packages[+id]);
   if (action === "profile") return profile(+id);
   if (action === "setClass") {
     if (
@@ -756,7 +802,7 @@ document.onclick = (e) => {
       sync(
         (x) => {
           if (undo) x.rule.events.pop();
-          else applyLoss(x, date(now()));
+          else applyLoss(x, date(now()), packages);
         },
         undo ? "Eintrag korrigiert" : "−10 % auf alle Grundwerte",
       );

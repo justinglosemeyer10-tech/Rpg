@@ -1062,3 +1062,16 @@ dialog.comparison {
   background: #eaeaf3;
   border-radius: 12px;
 }
+.reward {
+  border-top: 1px solid #efeff5;
+  margin-top: 12px;
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.reward small {
+  display: block;
+  margin-top: 4px;
+}
+.reward button {
+  flex-shrink: 0;
+}
